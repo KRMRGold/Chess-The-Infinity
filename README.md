@@ -30,3 +30,9 @@ The bundled copies come from the [chess.js 0.10.3 npm package](https://www.npmjs
 Keep one current file per living project document. Update documents in place and record their independent SemVer version inside the document; Git history preserves previous revisions. Do not create a new version-suffixed document file for routine edits.
 
 Application code follows a separate versioning process: preserve the last accepted baseline and keep implementation candidates recoverable. The maintenance document explains this distinction.
+
+- needs to seperate the html into javascript and css
+- needs chess.js in the main folder and anything else inside the folder so it can run offline
+- needs computer
+- need png importer for chess games
+- needs to be able to fit on smaller width screens
