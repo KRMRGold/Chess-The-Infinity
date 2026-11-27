@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.34.3</title>
+<title>Chess the Infinity v1.34.4</title>
 <script src="vendor/chess.js"></script>
 <script src="vendor/pgn-parser.js"></script>
 <script src="pgn-import.js"></script>
@@ -76,8 +76,11 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
   border-bottom:0;
   position:relative;
 }
-.header-turn-label { position:absolute; left:50%; transform:translateX(-50%); font-size:13px; font-weight:750; white-space:nowrap; color:var(--text); }
-@media(max-width:900px) { .board-controls-header { flex-wrap:wrap; } .header-turn-label { position:static; transform:none; margin:0 auto; order:3; } .board-controls-header #flipBtn,.board-controls-header #autoFlipBtn { order:4; } }
+.board-controls-header { flex-wrap:wrap; }
+.board-controls-header > div:first-child { flex:1 1 auto; min-width:0; }
+.board-controls-header .header-spacer { display:none; }
+.header-turn-label { flex:1 0 auto; text-align:center; font-size:13px; font-weight:750; white-space:nowrap; color:var(--text); }
+.board-controls-header button { flex-shrink:0; }
 .panel-title { font-weight:750; }
 .board-area {
   flex:1; min-height:0; display:flex; align-items:center;
