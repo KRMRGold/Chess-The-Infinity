@@ -4,9 +4,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.32.0</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chess.js@0.10.3/chess.min.js"></script>
+<title>Chess the Infinity v1.34.3</title>
+<script src="vendor/chess.js"></script>
+<script src="vendor/pgn-parser.js"></script>
+<script src="pgn-import.js"></script>
+<script src="vendor/lozza.js"></script>
 <style>
 :root {
   color-scheme: dark;
@@ -21,6 +23,7 @@
   --light-square: #d9dfeb;
   --dark-square: #65758e;
   --legal: rgba(64,220,161,.62);
+  --legal-marker: color-mix(in srgb,var(--legal) 24%,#152233c7);
 }
 * { box-sizing: border-box; }
 html, body { width:100%; height:100%; margin:0; overflow:hidden; }
@@ -56,7 +59,7 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 .top-actions { display:flex; gap:5px; align-items:center; }
 .app {
   height:calc(100dvh - 54px); min-height:0; display:grid;
-  grid-template-columns:minmax(310px,43%) minmax(0,57%);
+  grid-template-columns:minmax(310px,43fr) minmax(0,57fr);
   gap:10px; padding:10px;
 }
 .panel {
@@ -81,6 +84,7 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
   justify-content:center; padding:10px; overflow:hidden;
 }
 .board {
+  position:relative;
   width:100%; max-height:100%; aspect-ratio:1; display:grid;
   grid-template-columns:repeat(8,minmax(0,1fr));
   grid-template-rows:repeat(8,minmax(0,1fr));
@@ -97,15 +101,16 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 .square.selected::after,.square.last::before {
   content:""; position:absolute; inset:0; pointer-events:none;
 }
-.square.selected::after { background:#f5d76e88; }
 .square.last::before { background:#f5d76e44; }
 .square.legal::after {
-  content:""; width:27%; height:27%; border-radius:50%;
-  background:var(--legal); position:absolute; z-index:1;
+  content:""; width:25%; height:25%; border-radius:50%;
+  background:var(--legal-marker); position:absolute; z-index:1; pointer-events:none;
+  box-shadow:0 0 0 1px #e9f5fd59;
 }
 .square.legal:has(.piece)::after {
-  width:82%; height:82%; background:transparent;
-  border:5px solid var(--legal);
+  width:89%; height:89%; background:transparent;
+  border:clamp(2px,.65cqw,5px) solid var(--legal-marker);
+  box-shadow:0 0 0 1px #e9f5fd59, inset 0 0 0 1px #e9f5fd59;
 }
 .piece {
   z-index:2;
@@ -290,36 +295,58 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
   background-size:22px 22px;
 }
 .tree-viewport.dragging { cursor:grabbing; }
-.tree-viewport.card-mode { overflow-x:hidden; overflow-y:scroll; overscroll-behavior-y:contain; cursor:default; touch-action:pan-y; background-image:none; user-select:auto; -webkit-user-select:auto; }
+.tree-viewport.card-mode { overflow-x:hidden; overflow-y:scroll; overscroll-behavior-y:contain; cursor:default; touch-action:auto; background-image:none; user-select:auto; -webkit-user-select:auto; }
 .tree-viewport.card-mode #cardView { display:flex; flex-direction:column; width:100%; min-height:100%; height:auto; overflow:visible; }
 .tree-viewport.card-mode #cardView[hidden] { display:none; }
 .tree-viewport.card-mode .tree-canvas, .tree-viewport.card-mode .tree-help { display:none; }
-.card-view { padding:16px; display:flex; flex-direction:column; gap:18px; min-width:0; }
+#treePanel:has(.card-mode) :is(#fitBtn,#treeDirectionBtn,#zoomOutBtn,#zoomInBtn) { display:none; }
+.card-view { padding:12px; display:flex; flex-direction:column; gap:10px; min-width:0; }
 .card-view[hidden] { display:none; }
-.card-row { min-width:0; width:100%; }
-.card-carousel { width:100%; }
-.card-track { width:0; max-width:calc(100% - 84px); flex:1 1 0; }
-.card-row-head { display:flex; align-items:baseline; gap:8px; margin:0 0 9px; color:var(--text); font-size:13px; font-weight:750; }
-.card-row-head small { color:var(--muted); font-size:11px; font-weight:500; }
-.card-carousel { display:flex; align-items:center; gap:8px; min-width:0; }
-.card-arrow { flex:0 0 34px; width:34px; height:42px; padding:0; font-size:21px; }
-.card-track { display:flex; gap:12px; min-width:0; overflow-x:auto; overflow-y:hidden; padding:8px 7px 14px; scroll-behavior:smooth; scroll-snap-type:x proximity; flex:1; padding-inline:max(7px,calc((100% - 190px)/2)); }
-.node-card { flex:0 0 190px; width:190px; padding:10px; border:1px solid var(--line); border-radius:12px; background:var(--panel); color:var(--text); text-align:left; display:flex; flex-direction:column; gap:8px; white-space:normal; scroll-snap-align:center; }
-.node-card:hover { border-color:var(--accent); background:var(--panel2); }
-.node-card.active { border:2px solid var(--accent2); padding:9px; box-shadow:0 0 0 2px #6ee7d233; }
-.node-card.flagged { border-color:#e6b85c; box-shadow:inset 0 0 0 1px #e6b85c55; }
-.node-card.active.flagged { border-color:#e6b85c; box-shadow:0 0 0 2px #6ee7d233,inset 0 0 0 1px #e6b85c55; }
+.card-row {
+  --card-width:136px;
+  min-width:0; padding:8px; border:1px solid var(--line); border-radius:12px;
+  background:var(--panel);
+}
+.card-row.current-line {
+  border-color:color-mix(in srgb,var(--accent2) 42%,var(--line));
+  background:color-mix(in srgb,var(--accent2) 6%,var(--panel));
+}
+.card-row-head { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 4px 4px; }
+.card-row-head h3 { margin:0; font-size:14px; overflow-wrap:anywhere; }
+.card-row-head small { display:block; color:var(--muted); font-size:11px; }
+.card-row-controls { display:flex; flex-shrink:0; gap:5px; }
+.card-arrow { width:36px; height:36px; padding:0; font-size:21px; line-height:1; }
+.card-track {
+  display:flex; gap:8px; min-width:0; overflow-x:auto; overflow-y:hidden;
+  padding:5px 4px 8px; scroll-snap-type:x proximity; scrollbar-width:thin;
+}
+.current-line .card-track { overscroll-behavior-x:none; }
+.current-line .card-track::after {
+  content:""; flex:0 0 max(0px,calc((100% - var(--card-width))/2 - 8px));
+}
+.node-card {
+  flex:0 0 var(--card-width); min-width:0; padding:7px;
+  border:1px solid var(--line); border-radius:9px;
+  background:var(--panel2); color:var(--text); text-align:left;
+  display:flex; flex-direction:column; gap:4px; white-space:normal; scroll-snap-align:center;
+}
+.node-card:hover { border-color:var(--accent); }
+.node-card.active { border-color:var(--accent2); box-shadow:inset 0 0 0 1px var(--accent2); }
+.node-card.flagged { border-color:#e6b85c; }
+.node-card.active.flagged { box-shadow:inset 0 0 0 1px var(--accent2); }
+.card-alternatives { margin:2px 0 0; font-size:13px; color:var(--muted); }
 .node-flag { color:#f1c66d; font-size:15px; line-height:1; font-weight:900; }
 .tree-node.flagged { border:2px solid #e6b85c; box-shadow:0 0 0 3px #e6b85c33,0 3px 10px #0004; }
 .tree-node.flagged.active { border-color:#e6b85c; }
 #flagList { max-width:180px; min-width:130px; min-height:38px; border:1px solid var(--line); border-radius:8px; background:var(--panel2); color:var(--text); padding:7px 9px; font:inherit; }
 @media(max-width:850px) { #flagList { max-width:145px; min-width:110px; font-size:12px; } }
 .node-card-top { display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:12px; font-weight:800; }
-.node-card-turn { color:var(--accent2); font-size:10px; font-weight:700; }
-.mini-board { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); aspect-ratio:1; width:100%; overflow:hidden; border-radius:5px; border:1px solid #0005; }
-.mini-square { display:flex; align-items:center; justify-content:center; aspect-ratio:1; min-width:0; font-family:"Segoe UI Symbol","Noto Sans Symbols 2","DejaVu Sans",sans-serif; font-size:clamp(11px,1.35vw,19px); line-height:1; }
+.mini-board { container-type:inline-size; display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); aspect-ratio:1; width:100%; overflow:hidden; border-radius:5px; border:1px solid #0005; }
+.mini-square { display:flex; align-items:center; justify-content:center; aspect-ratio:1; min-width:0; font-family:"Segoe UI Symbol","Noto Sans Symbols 2","DejaVu Sans",sans-serif; font-size:clamp(10px,10.5cqw,17px); line-height:1; }
 .mini-square.light { background:var(--light-square); }
 .mini-square.dark { background:var(--dark-square); }
+.mini-square.move-from { background-image:linear-gradient(#e9b94966,#e9b94966); }
+.mini-square.move-to { background-image:linear-gradient(#e9b949ae,#e9b949ae); }
 .mini-piece.white { color:#fff; text-shadow:0 1px 2px #111, 0 0 2px #111; }
 .mini-piece.black { color:#171922; text-shadow:0 1px 1px #fff7; }
 .node-card-foot { display:flex; justify-content:space-between; gap:5px; color:var(--muted); font-size:10px; }
@@ -486,7 +513,10 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 .square.in-check { box-shadow:none !important; }
 .preview-last::after,.preview-check::after { display:none !important; }
 .board { border-color:var(--board-border); }
-.square.selected::after { background:color-mix(in srgb,var(--selected-square) 42%,transparent); box-shadow:inset 0 0 0 3px var(--selected-square); }
+.square.selected::after,.preview-selected::after {
+  background:color-mix(in srgb,var(--selected-square) 63%,transparent);
+  box-shadow:inset 0 0 0 2px #131923bb,inset 0 0 0 4px var(--selected-square);
+}
 .square.last::before { background:color-mix(in srgb,var(--last-move-square) 28%,transparent); box-shadow:inset 0 0 0 2px var(--last-move-square); }
 .square.in-check { box-shadow:inset 0 0 0 4px var(--check-square); }
 .light .coord { color:var(--coord-light,#53617a); }
@@ -566,15 +596,88 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; backdrop-filter:blur(
 .preview-piece.outline { color:transparent; } .preview-piece.outline.preview-white { -webkit-text-stroke:2px var(--white-outline,#18202d); } .preview-piece.outline.preview-black { -webkit-text-stroke:2px var(--black-outline,#fff); }
 .preview-last::after,.preview-selected::after,.preview-check::after { content:""; position:absolute; inset:0; pointer-events:none; z-index:1; }
 .preview-last::after { background:color-mix(in srgb,var(--last-move-square) 28%,transparent); box-shadow:inset 0 0 0 2px var(--last-move-square); }
-.preview-selected::after { background:color-mix(in srgb,var(--selected-square) 42%,transparent); box-shadow:inset 0 0 0 3px var(--selected-square); }
 .preview-check::after { box-shadow:inset 0 0 0 4px var(--check-square); }
-.preview-legal::after { content:""; position:absolute; width:30%; height:30%; border-radius:50%; background:var(--legal,#40DCA1); }
+.preview-legal::after { content:""; position:absolute; width:30%; height:30%; border-radius:50%; background:var(--legal-marker); box-shadow:0 0 0 1px #e9f5fd59; }
 .preview-coord { position:absolute; bottom:2px; right:3px; font-size:10px; color:var(--coord-light,#354156); z-index:3; }
 .quick-appearance-content { display:grid; gap:12px; padding:16px; }
 .quick-appearance-content label { display:grid; gap:5px; font-size:12px; color:var(--muted); }
 .quick-appearance-content select { padding:9px; background:var(--panel2); color:var(--text); border:1px solid var(--line); border-radius:7px; }
 @media (max-width:850px) { .board-controls-header { flex-wrap:wrap; } }
 @media (max-width:650px) { .appearance-grid { grid-template-columns:1fr; } .appearance-select-row { grid-template-columns:1fr; } .appearance-field { grid-template-columns:minmax(90px,1fr) auto minmax(80px,100px); } .appearance-head,.appearance-body,.appearance-foot { padding:10px; } }
+
+/* Keep the board square in the space available on desktop. */
+.board-area { container-type:size; }
+.board { width:min(100cqw,100cqh); }
+.topbar { height:54px; }
+.top-actions { flex-wrap:wrap; }
+.engine-controls { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.engine-controls select, .app-dialog-body select {
+  min-width:0; max-width:100%; padding:7px; border-radius:8px;
+  border:1px solid var(--line); color:var(--text); background:var(--panel2); font:inherit;
+}
+.engine-hint { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; min-width:0; max-width:100%; }
+.engine-status { min-width:0; color:var(--muted); font-size:12px; overflow-wrap:anywhere; }
+.engine-status:empty { display:none; }
+.pgn-details { color:var(--muted); font-size:12px; white-space:pre-wrap; overflow-wrap:anywhere; }
+.pgn-details:empty { display:none; }
+.square.computer-from { background-image:linear-gradient(#efbb5555,#efbb5555); }
+.square.computer-to { background-image:linear-gradient(#efbb5599,#efbb5599); }
+.square.computer-from,.square.computer-to { outline:2px solid #76510c; outline-offset:-2px; }
+.square.suggested-to { box-shadow:inset 0 0 0 2px #133833,inset 0 0 0 4px #76f1c7; }
+.board-annotations { position:absolute; inset:0; z-index:4; pointer-events:none; }
+.annotation-arrow { --arrow-color:#f5b34f; --arrow-shadow:#472c15; }
+.annotation-arrow.draft { opacity:.72; }
+.annotation-order {
+  position:absolute; z-index:1; left:74%; top:50%;
+  min-width:clamp(15px,4.5cqw,23px); height:clamp(15px,4.5cqw,23px);
+  padding:0 3px; display:grid; place-items:center;
+  border:1px solid #ffce84; border-radius:999px; color:#fff2d9; background:#472c15;
+  font-size:clamp(10px,3.2cqw,14px); font-weight:800; line-height:1;
+}
+.board-arrow {
+  position:absolute; z-index:4; height:5.4cqw;
+  pointer-events:none; transform-origin:left center;
+  filter:drop-shadow(0 0 1px var(--arrow-shadow,#102925)) drop-shadow(0 1px 1px var(--arrow-shadow,#102925));
+}
+.board-arrow::after {
+  content:""; display:block; width:100%; height:100%; background:var(--arrow-color,#76f1c7);
+  clip-path:polygon(0 34%,calc(100% - 3.4cqw) 34%,calc(100% - 3.4cqw) 0,
+    100% 50%,calc(100% - 3.4cqw) 100%,calc(100% - 3.4cqw) 66%,0 66%);
+}
+.app-dialog-message { min-height:0; overflow:auto; }
+.app-dialog-body,.app-dialog-foot { flex-shrink:0; }
+.mobile-zoom { display:none; }
+@media (max-width:880px), (max-height:660px) {
+  html,body { height:auto; min-height:100%; overflow:visible; }
+  .topbar { height:auto; min-height:0; flex-wrap:wrap; padding:8px; }
+  .top-actions button { min-height:40px; }
+  .app { display:grid; height:auto; grid-template-columns:minmax(0,1fr); }
+  .board-area { container-type:normal; flex:none; }
+  .board { width:min(100%,560px,70dvh); max-height:none; }
+  #treePanel { min-height:380px; }
+  .tree-viewport { min-height:300px; height:48dvh; flex:auto; }
+  .tree-viewport.card-mode { overscroll-behavior-y:auto; }
+  .orientation-banner { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:4px; font-size:11px; }
+  .orientation-banner .orientation-side { justify-self:stretch; width:auto; }
+  .orientation-banner .orientation-turn { position:static; transform:none; justify-self:stretch; }
+  .orientation-banner .orientation-map { display:none; }
+  .board-controls-header .header-turn-label { display:none; }
+  .tree-toolbar button,.board-controls-header button,.engine-controls button,.engine-controls select,.toolbar button {
+    min-height:42px; font-size:13px;
+  }
+  .mobile-zoom { display:inline-block; }
+  .tree-viewport.card-mode .card-view { padding:8px; }
+  .card-row { --card-width:108px; }
+  .card-arrow { width:40px; height:40px; }
+}
+@media (max-width:480px) {
+  .engine-hint,.engine-status { flex-basis:100%; }
+  .top-actions { width:100%; gap:5px; }
+  .top-actions button { flex:1 0 auto; font-size:12px; }
+  .board-controls-header .header-spacer { display:none; }
+  .board-controls-header > div:first-child { flex:1; min-width:80px; }
+  .board-controls-header #flipBtn,.board-controls-header #autoFlipBtn { order:initial; }
+}
 </style>
 </head>
 <body>
@@ -586,9 +689,11 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; backdrop-filter:blur(
   <div class="top-actions">
     <button id="exportBtn" title="Download the complete tree as JSON">Export JSON</button>
     <button id="importBtn" title="Load a saved JSON tree">Import JSON</button>
+    <button id="importPgnBtn" title="Load a PGN game or variation tree">Import PGN</button>
     <button id="newGameBtn" title="Start a new game">New Game</button>
     <button id="appearanceBtn" class="appearance-button" title="Open global appearance settings">Appearance</button>
     <input class="file-input" type="file" id="importFile" accept=".json,application/json">
+    <input class="file-input" type="file" id="importPgnFile" accept=".pgn,application/x-chess-pgn,text/plain">
   </div>
 </header>
 
@@ -620,10 +725,28 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; backdrop-filter:blur(
     </div>
     <div class="board-footer">
 
+      <div class="engine-controls" aria-label="Computer opponent">
+        <select id="engineSide" aria-label="Computer color">
+          <option value="">Manual play</option>
+          <option value="w">Computer plays White</option>
+          <option value="b">Computer plays Black</option>
+        </select>
+        <select id="engineLevel" aria-label="Computer difficulty">
+          <option value="2">Easy</option>
+          <option value="5" selected>Medium</option>
+          <option value="9">Hard</option>
+        </select>
+        <div class="engine-hint">
+          <button id="engineHintBtn">Suggest Move</button>
+          <div id="engineStatus" class="engine-status" role="status"></div>
+        </div>
+        <button id="engineResumeBtn" hidden>Resume Computer</button>
+      </div>
       <div class="move-info">
         <span id="gameStatus"></span>
         <span id="orientationLabel" class="orientation-label">White side at bottom · files a → h</span>
       </div>
+      <div id="pgnDetails" class="pgn-details"></div>
       <div class="toolbar">
         <button id="backBtn" title="Go to parent position">← Back</button>
         <button id="forwardBtn" title="Follow the first child branch">Forward →</button>
@@ -640,9 +763,11 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; backdrop-filter:blur(
       <button class="tree-nav-button" id="treeBackBtn" title="Go to the parent position">← Back</button>
       <button class="tree-nav-button" id="treeForwardBtn" title="Follow the child with the deepest continuation">Forward →</button>
       <button id="startPositionBtn" title="Return to the starting position">Starting Position</button>
-      <button id="currentPositionBtn" title="Center and zoom to the current position">Current Position</button>
+      <button id="currentPositionBtn" title="Bring the current position into view">Current Position</button>
       <button id="longestBtn" title="Jump to a deepest leaf in the tree">Longest Path</button>
       <button id="fitBtn" title="Fit the entire tree in view">Fit Tree</button>
+      <button id="zoomOutBtn" class="mobile-zoom" aria-label="Zoom tree out">−</button>
+      <button id="zoomInBtn" class="mobile-zoom" aria-label="Zoom tree in">+</button>
       <button id="treeDirectionBtn" class="direction-button" title="Cycle between top-down, bottom-up, left-to-right and right-to-left layouts">Tree Layout: Top-Down ↓</button>
       <button id="cardViewBtn" title="Switch between the node map and card view" aria-pressed="false">Card View</button>
       <button id="toggleFlagBtn" title="Flag or unflag the selected position">⚑ Flag Position</button>
@@ -656,7 +781,7 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; backdrop-filter:blur(
         <svg class="tree-svg" id="treeSvg"></svg>
         <div id="treeNodes"></div>
       </div>
-      <div class="tree-help">Drag to pan · Scroll to zoom · Click a node to travel</div>
+      <div class="tree-help">Drag to pan · Middle-drag from any node · Scroll to zoom</div>
     </div>
     <div class="footerbar">
       <span><strong id="activeNodeLabel">Position 1</strong></span>
@@ -703,12 +828,28 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; backdrop-filter:blur(
 const $ = id => document.getElementById(id);
 
 const appDialogEl = $("appDialog");
-let appDialogResolver = null, appDialogKind = null, appDialogReturnValue = null;
-function finishAppDialog(value) { if (!appDialogEl.open) return; appDialogReturnValue=value; appDialogEl.close(); }
-appDialogEl.addEventListener("close", () => { const resolver=appDialogResolver, value=appDialogReturnValue; appDialogResolver=null; appDialogKind=null; appDialogReturnValue=null; if(resolver)resolver(value); });
+let appDialogResolver = null, appDialogKind = null;
+function settleAppDialog(value) {
+  const resolve=appDialogResolver;
+  appDialogResolver=null;
+  appDialogKind=null;
+  if (resolve) resolve(value);
+}
+function finishAppDialog(value) {
+  if (!appDialogEl.open) return;
+  appDialogEl.close();
+  settleAppDialog(value);
+}
+appDialogEl.addEventListener("close", () => {
+  if (!appDialogEl.open) settleAppDialog(null);
+});
 appDialogEl.addEventListener("cancel", event => { event.preventDefault(); finishAppDialog(appDialogKind==="confirm"?false:null); });
 appDialogEl.addEventListener("click", event => { if(event.target===appDialogEl)finishAppDialog(appDialogKind==="confirm"?false:null); });
-function showAppDialog({title="Message",message="",kind="alert",defaultValue="",placeholder="",color="w"}={}) {
+function showAppDialog({title="Message",message="",kind="alert",defaultValue="",placeholder="",color="w",choices=[]}={}) {
+  if (engineSearch) {
+    resetEnginePosition(true);
+    renderEngineControls();
+  }
   if(appDialogEl.open)finishAppDialog(null);
   $("appDialogTitle").textContent=title; $("appDialogMessage").textContent=message;
   const body=$("appDialogBody"),actions=$("appDialogActions"); body.replaceChildren();actions.replaceChildren();appDialogKind=kind;
@@ -719,14 +860,20 @@ function showAppDialog({title="Message",message="",kind="alert",defaultValue="",
     const labels={q:"Queen",r:"Rook",b:"Bishop",n:"Knight"};
     for(const key of ["q","r","b","n"]){const button=document.createElement("button");button.type="button";button.className="app-promotion-piece";button.setAttribute("aria-label","Promote to "+labels[key]);button.title=labels[key];const piece=document.createElement("span");piece.className="piece "+(color==="w"?"white":"black");piece.textContent=glyphs[key];button.appendChild(piece);button.addEventListener("click",()=>settle(key));row.appendChild(button);}
     body.appendChild(row);
+  } else if(kind==="select"){
+    const select=document.createElement("select");
+    select.className="app-dialog-input";
+    select.setAttribute("aria-label",title);
+    choices.forEach((label,index)=>select.add(new Option(label,index)));
+    body.appendChild(select);
   } else if(kind==="text"){
     const input=document.createElement("input");input.className="app-dialog-input";input.type="text";input.value=defaultValue;input.placeholder=placeholder;input.autocomplete="off";input.setAttribute("aria-label",title);body.appendChild(input);
     input.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();settle(input.value);}});
     requestAnimationFrame(()=>{input.focus();input.select();});
   }
-  const addButton=(label,value,className="")=>{const button=document.createElement("button");button.type="button";button.textContent=label;if(className)button.className=className;button.addEventListener("click",()=>{if(kind==="text"&&value==="submit"){const input=body.querySelector("input");settle(input?input.value:"");}else settle(value);});actions.appendChild(button);};
+  const addButton=(label,value,className="")=>{const button=document.createElement("button");button.type="button";button.textContent=label;if(className)button.className=className;button.addEventListener("click",()=>{if(kind==="text"&&value==="submit"){const input=body.querySelector("input");settle(input?input.value:"");}else if(kind==="select"&&value==="submit"){settle(Number(body.querySelector("select").value));}else settle(value);});actions.appendChild(button);};
   if(kind==="confirm"){addButton("Cancel",false);addButton("Confirm",true,"primary");}
-  else if(kind==="text"){addButton("Cancel",null);addButton("OK","submit","primary");}
+  else if(kind==="text" || kind==="select"){addButton("Cancel",null);addButton("OK","submit","primary");}
   else if(kind==="promotion")addButton("Cancel",null);
   else addButton("OK",true,"primary");
   return new Promise(resolve=>{appDialogResolver=resolve;appDialogEl.showModal();});
@@ -739,8 +886,8 @@ if (typeof window.Chess !== "function") {
   const status = $("saveStatus");
   if (status) status.textContent = "Chess library unavailable";
   const board = $("board");
-  if (board) board.innerHTML = '<div style="grid-column:1/-1;align-self:center;padding:24px;text-align:center;color:#edf0fa">The chess rules library could not load. Connect to the internet and reload this file. If you are offline, the game cannot start because its chess rules library is hosted externally.</div>';
-  console.error("Chess the Infinity could not start: both chess.js CDN sources failed to load.");
+  if (board) board.innerHTML = '<div style="grid-column:1/-1;align-self:center;padding:24px;text-align:center;color:#edf0fa">The chess rules library could not load. Keep the vendor folder next to index.html, then reopen this file.</div>';
+  console.error("Chess the Infinity could not start: vendor/chess.js failed to load.");
   return;
 }
 const chess = new Chess();
@@ -757,6 +904,7 @@ const TOP_BRANCH_GAP = 160;
 const SIDE_LEVEL_GAP = 240;
 const SIDE_BRANCH_GAP = 118;
 const MIN_TREE_SCALE = .003;
+const MIN_COMPUTER_MOVE_MS = 700;
 
 const DIRECTIONS = [
   {label:"Top-Down ↓",key:"down"},
@@ -781,6 +929,15 @@ let treeY = 40;
 let treeHasFit = false;
 let saveTimer = null;
 let panState = null;
+let pgnMetadata = null;
+let computerColor = "";
+let enginePaused = false;
+let engineSearch = null;
+let engineSuggestion = null;
+let engineMessage = "";
+const boardAnnotations = new Map();
+let annotationPosition = null;
+let arrowDraft = null;
 
 function makeNode(id,parentId,move,fen,ply) {
   return {
@@ -810,6 +967,7 @@ function normalizeResult(result) {
 
 function initTree() {
   nodes = {};
+  pgnMetadata = null;
   rootId = "n1";
   currentId = rootId;
   nextId = 2;
@@ -893,6 +1051,7 @@ function pathTo(id) {
 
 function gotoNode(id) {
   if (!nodes[id]) return;
+  if (id !== currentId) resetEnginePosition(true);
   currentId = id;
   chess.load(nodes[id].fen);
   selectedSquare = null;
@@ -915,7 +1074,12 @@ function sanForNode(node) {
 }
 
 function handleSquareClick(square) {
-  if (currentNode().result || chess.game_over()) return;
+  if (boardAnnotations.size || arrowDraft) {
+    boardAnnotations.clear();
+    arrowDraft = null;
+    renderBoardAnnotations();
+  }
+  if (currentNode().result || chess.game_over() || isComputerTurn()) return;
   const piece = chess.get(square);
 
   if (selectedSquare && legalTargets.includes(square)) {
@@ -933,10 +1097,98 @@ function handleSquareClick(square) {
   renderBoard();
 }
 
+function addBoardArrow(layer,move,arrowClass,order) {
+  const center = square => {
+    const file = square.charCodeAt(0) - 97;
+    const rank = Number(square[1]) - 1;
+    return flipped ? [7.5-file,.5+rank] : [.5+file,7.5-rank];
+  };
+  const [x,y] = center(move.from);
+  const [endX,endY] = center(move.to);
+  const dx = endX-x, dy = endY-y;
+  const distance = Math.hypot(dx,dy);
+  const startOffset = .31;
+  const arrow = document.createElement("span");
+  arrow.className = "board-arrow " + arrowClass;
+  arrow.setAttribute("aria-hidden","true");
+  arrow.style.left = (x + startOffset * dx/distance) * 12.5 + "%";
+  arrow.style.top = (y + startOffset * dy/distance) * 12.5 + "%";
+  arrow.style.width = (distance - startOffset - .15) * 12.5 + "%";
+  const angle = Math.atan2(dy,dx);
+  arrow.style.transform = "translateY(-50%) rotate(" + angle + "rad)";
+  if (order !== undefined) {
+    const badge = document.createElement("span");
+    badge.className = "annotation-order";
+    badge.textContent = String(order);
+    badge.style.transform = "translate(-50%,-50%) rotate(" + (-angle) + "rad)";
+    arrow.appendChild(badge);
+  }
+  layer.appendChild(arrow);
+}
+
+function renderBoardAnnotations() {
+  const layer = $("boardAnnotations");
+  layer.replaceChildren();
+  let order = 1;
+  for (const arrow of boardAnnotations.values()) {
+    addBoardArrow(layer,arrow,"annotation-arrow",order++);
+  }
+  if (arrowDraft?.to && arrowDraft.to !== arrowDraft.from) {
+    addBoardArrow(layer,arrowDraft,"annotation-arrow draft");
+  }
+}
+
+const annotationBoard = $("board");
+function squareAtPointer(event) {
+  const square = document.elementFromPoint(event.clientX,event.clientY)?.closest(".square");
+  return square && annotationBoard.contains(square) ? square.dataset.square : null;
+}
+
+annotationBoard.addEventListener("contextmenu",event => event.preventDefault());
+annotationBoard.addEventListener("pointerdown",event => {
+  if (event.button !== 2 || arrowDraft) return;
+  const from = squareAtPointer(event);
+  if (!from) return;
+  event.preventDefault();
+  arrowDraft = {pointerId:event.pointerId,from,to:from};
+  annotationBoard.setPointerCapture(event.pointerId);
+});
+window.addEventListener("pointermove",event => {
+  if (arrowDraft?.pointerId !== event.pointerId) return;
+  const to = squareAtPointer(event);
+  if (to === arrowDraft.to) return;
+  arrowDraft.to = to;
+  renderBoardAnnotations();
+});
+window.addEventListener("pointerup",event => {
+  if (arrowDraft?.pointerId !== event.pointerId || event.button !== 2) return;
+  const from = arrowDraft.from;
+  const to = squareAtPointer(event);
+  if (to && to !== from) {
+    const key = from + to;
+    if (boardAnnotations.has(key)) boardAnnotations.delete(key);
+    else boardAnnotations.set(key,{from,to});
+  }
+  arrowDraft = null;
+  renderBoardAnnotations();
+});
+for (const type of ["pointercancel","lostpointercapture"]) {
+  annotationBoard.addEventListener(type,event => {
+    if (arrowDraft?.pointerId !== event.pointerId) return;
+    arrowDraft = null;
+    renderBoardAnnotations();
+  });
+}
+
 function renderBoard() {
   const boardEl = $("board");
   boardEl.innerHTML = "";
   const board = chess.board();
+  if (annotationPosition !== currentNode()) {
+    annotationPosition = currentNode();
+    boardAnnotations.clear();
+    arrowDraft = null;
+  }
 
   for (let row=0; row<8; row++) {
     for (let col=0; col<8; col++) {
@@ -951,6 +1203,11 @@ function renderBoard() {
       if (lastMove && (squareName===lastMove.from || squareName===lastMove.to)) sq.classList.add("last");
       const kingInCheck = piece && piece.type==="k" && piece.color===chess.turn() && chess.in_check();
       if (kingInCheck) sq.classList.add("in-check");
+      if (lastMove?.computer) {
+        if (squareName === lastMove.from) sq.classList.add("computer-from");
+        if (squareName === lastMove.to) sq.classList.add("computer-to");
+      }
+      if (engineSuggestion?.to===squareName) sq.classList.add("suggested-to");
       if (selectedSquare===squareName) sq.classList.add("selected");
       if (legalTargets.includes(squareName)) sq.classList.add("legal");
 
@@ -981,6 +1238,14 @@ function renderBoard() {
     }
   }
 
+  const annotations = document.createElement("div");
+  annotations.id = "boardAnnotations";
+  annotations.className = "board-annotations";
+  annotations.setAttribute("aria-hidden","true");
+  boardEl.appendChild(annotations);
+  renderBoardAnnotations();
+  if (engineSuggestion) addBoardArrow(boardEl,engineSuggestion,"suggestion-arrow");
+
   $("positionLabel").textContent = currentId===rootId
     ? "Starting position"
     : "After " + sanForNode(currentNode()) + " · Position " + currentNode().ply;
@@ -995,7 +1260,8 @@ function renderBoard() {
 }
 
 async function attemptMove(from,to) {
-  if (currentNode().result || chess.game_over()) return;
+  if (currentNode().result || chess.game_over() || isComputerTurn()) return;
+  const startingNode = currentNode();
   let promotion = "q";
   const movingPiece = chess.get(from);
   if (movingPiece && movingPiece.type==="p" && (to[1]==="8" || to[1]==="1")) {
@@ -1003,35 +1269,46 @@ async function attemptMove(from,to) {
     if(targetSquare)targetSquare.classList.add("promotion-target");
     const answer=await showAppDialog({title:"Promote pawn",message:"Choose a piece for the pawn on "+to+".",kind:"promotion",color:movingPiece.color});
     if(targetSquare)targetSquare.classList.remove("promotion-target");
-    if(answer===null)return;
+    if(answer===null || currentNode()!==startingNode || isComputerTurn())return;
     promotion=answer;
   }
 
-  const move = chess.move({from,to,promotion});
-  if (!move) {
-    selectedSquare = null;
-    legalTargets = [];
-    renderBoard();
-    return;
-  }
+  commitMove({from,to,promotion});
+}
 
-  const id = "n" + nextId++;
-  const parent = currentNode();
-  const storedMove = {
+function storeMove(move) {
+  return {
     color:move.color,from:move.from,to:move.to,flags:move.flags,
     piece:move.piece,captured:move.captured || null,
     promotion:move.promotion || null,san:move.san
   };
-  const node = makeNode(id,parent.id,storedMove,chess.fen(),parent.ply+1);
+}
+
+function commitMove(input,computer = false) {
+  const move = chess.move(input);
+  if (!move) {
+    selectedSquare = null;
+    legalTargets = [];
+    renderBoard();
+    return false;
+  }
+
+  resetEnginePosition();
+  const id = "n" + nextId++;
+  const parent = currentNode();
+  const node = makeNode(id,parent.id,storeMove(move),chess.fen(),parent.ply+1);
   nodes[id] = node;
   parent.children.push(id);
   currentId = id;
-  lastMove = {from:move.from,to:move.to};
+  lastMove = {from:move.from,to:move.to,computer};
+  if (computer) engineMessage = "Computer played " + move.san;
   selectedSquare = null;
   legalTargets = [];
   if (autoFlip) flipped = chess.turn()==="b";
   renderAll();
   saveState();
+  startComputerTurn();
+  return true;
 }
 
 function renderHistory() {
@@ -1045,7 +1322,7 @@ function renderHistory() {
     btn.textContent = index===0 ? "Starting position" :
       n.result?.type === "resignation" ? "Resignation (result)" :
       n.result?.type === "draw" ? "Draw agreed (result)" :
-      Math.ceil(n.ply/2) + (n.ply%2 ? ". " : "... ") + sanForNode(n);
+      nodes[n.parentId].fen.split(" ")[5] + (n.move?.color==="b" ? "... " : ". ") + sanForNode(n);
     if (id===currentId) btn.classList.add("current");
     btn.title = "Go to position " + (index+1);
     btn.addEventListener("click",() => gotoNode(id));
@@ -1102,6 +1379,161 @@ function renderAll() {
   renderStatus();
   renderTree();
   renderFlagControls();
+  renderEngineControls();
+  renderPgnDetails();
+}
+
+function isComputerTurn() {
+  return Boolean(computerColor && !enginePaused && chess.turn() === computerColor);
+}
+
+function renderEngineControls() {
+  const terminal = Boolean(currentNode().result) || chess.game_over();
+  $("engineHintBtn").disabled = terminal || Boolean(engineSearch) || isComputerTurn();
+  $("engineResumeBtn").hidden = !(computerColor && enginePaused && !terminal);
+  $("engineStatus").textContent = engineMessage || (computerColor && enginePaused && !terminal ? "Computer paused" : "");
+}
+
+function releaseEngineWorker(search) {
+  if (!search.worker) return;
+  search.worker.terminate();
+  URL.revokeObjectURL(search.url);
+  search.worker = null;
+}
+
+function stopEngineSearch() {
+  if (!engineSearch) return;
+  clearTimeout(engineSearch.timeout);
+  releaseEngineWorker(engineSearch);
+  engineSearch = null;
+}
+
+function resetEnginePosition(pause = false) {
+  stopEngineSearch();
+  engineSuggestion = null;
+  engineMessage = "";
+  if (pause && computerColor) enginePaused = true;
+}
+
+function startComputerTurn() {
+  if (isComputerTurn() && !engineSearch) requestEngineMove(false);
+}
+
+function requestEngineMove(suggestion) {
+  if (currentNode().result || chess.game_over()) return;
+  resetEnginePosition();
+  renderBoard();
+  const position = currentNode();
+  const depth = Number($("engineLevel").value);
+  const startedAt = performance.now();
+  let url;
+  function fail(message) {
+    stopEngineSearch();
+    if (!suggestion) enginePaused = true;
+    engineMessage = message;
+    renderEngineControls();
+  }
+  try {
+    // A Blob worker also starts when index.html is opened with a file: URL.
+    url = URL.createObjectURL(new Blob(["(",runLozza.toString(),")();"],{type:"text/javascript"}));
+    const worker = new Worker(url);
+    const search = {worker,url,timeout:setTimeout(() => fail("Computer search timed out. Try a lower difficulty."),12000)};
+    engineSearch = search;
+    engineMessage = suggestion ? "Finding a suggestion…" : "Computer thinking…";
+    renderEngineControls();
+
+    worker.addEventListener("error",event => {
+      event.preventDefault();
+      if (engineSearch === search && search.worker) fail("Could not run the computer engine.");
+    });
+    worker.addEventListener("message",event => {
+      if (engineSearch !== search || !search.worker || currentNode() !== position) return;
+      const command = String(event.data).trim().split(/\s+/);
+      if (command[0] === "readyok") {
+        worker.postMessage("position fen " + position.fen);
+        worker.postMessage("go depth " + depth + " movetime 2500");
+      }
+      if (command[0] !== "bestmove") return;
+      const coordinates = /^([a-h][1-8])([a-h][1-8])([qrbn])?$/.exec(command[1] || "");
+      if (!coordinates) {
+        fail("The computer did not return a move.");
+        return;
+      }
+      const [,from,to,promotion] = coordinates;
+      const move = chess.moves({square:from,verbose:true}).find(candidate =>
+        candidate.to === to && candidate.promotion === promotion);
+      if (!move) {
+        fail("The computer returned a move that is illegal in this position.");
+        return;
+      }
+      if (suggestion) {
+        stopEngineSearch();
+        engineSuggestion = move;
+        engineMessage = "Suggested move: " + move.san;
+        renderBoard();
+        renderEngineControls();
+      } else {
+        clearTimeout(search.timeout);
+        releaseEngineWorker(search);
+        const delay = Math.max(0,MIN_COMPUTER_MOVE_MS - (performance.now() - startedAt));
+        search.timeout = setTimeout(() => {
+          if (engineSearch === search && currentNode() === position) {
+            commitMove({from,to,promotion},true);
+          }
+        },delay);
+      }
+    });
+    worker.postMessage("isready");
+  } catch (_) {
+    if (!engineSearch && url) URL.revokeObjectURL(url);
+    fail("The local computer engine is unavailable.");
+  }
+}
+
+$("engineSide").addEventListener("change",event => {
+  computerColor = event.target.value;
+  enginePaused = false;
+  resetEnginePosition();
+  selectedSquare = null;
+  legalTargets = [];
+  renderBoard();
+  renderEngineControls();
+  startComputerTurn();
+});
+$("engineLevel").addEventListener("change",() => {
+  const wasSuggesting = Boolean(engineSearch) && !isComputerTurn();
+  resetEnginePosition();
+  renderBoard();
+  renderEngineControls();
+  if (wasSuggesting) requestEngineMove(true);
+  else startComputerTurn();
+});
+$("engineHintBtn").addEventListener("click",() => requestEngineMove(true));
+$("engineResumeBtn").addEventListener("click",() => {
+  enginePaused = false;
+  selectedSquare = null;
+  legalTargets = [];
+  resetEnginePosition();
+  renderBoard();
+  renderEngineControls();
+  startComputerTurn();
+});
+
+function renderPgnDetails() {
+  const tags = pgnMetadata?.tags;
+  const gameLabel = tags && [
+    [tags.White,tags.Black].filter(Boolean).join(" vs "),
+    tags.Event,
+    tags.Result
+  ].filter(Boolean).join(" · ");
+  const note = currentNode().pgn;
+  $("pgnDetails").textContent = [
+    gameLabel,
+    currentId === rootId && pgnMetadata?.comment,
+    note?.before,
+    note?.after,
+    note?.nags?.join(" ")
+  ].filter(Boolean).join("\n");
 }
 
 function isVerticalTree() {
@@ -1173,17 +1605,22 @@ function computeTreeLayout() {
 }
 
 let cardViewEnabled = false;
-let cardSelectionInProgress = false;
+let lastCardPosition = null;
 
-function renderMiniBoard(fen) {
+function renderMiniBoard(node) {
   const board = document.createElement("div");
   board.className = "mini-board";
   board.setAttribute("aria-hidden","true");
   let position;
-  try { position = new Chess(fen).board(); } catch (_) { return board; }
-  for (let r=0; r<8; r++) for (let c=0; c<8; c++) {
+  try { position = new Chess(node.fen).board(); } catch (_) { return board; }
+  for (let row=0; row<8; row++) for (let col=0; col<8; col++) {
+    const r=flipped ? 7-row : row;
+    const c=flipped ? 7-col : col;
     const square = document.createElement("div");
     square.className = "mini-square " + ((r+c)%2===0 ? "light" : "dark");
+    const address = "abcdefgh"[c] + (8-r);
+    if (address === node.move?.from) square.classList.add("move-from");
+    if (address === node.move?.to) square.classList.add("move-to");
     const piece = position[r][c];
     if (piece) {
       const glyph = document.createElement("span");
@@ -1196,159 +1633,146 @@ function renderMiniBoard(fen) {
   return board;
 }
 
+function cardMoveLabel(node) {
+  if (node.id === rootId) return "Start";
+  if (!node.move) return sanForNode(node);
+  const fullMove = nodes[node.parentId].fen.split(" ")[5];
+  return fullMove + (node.move.color === "b" ? "… " : ". ") + sanForNode(node);
+}
+
 function renderNodeCard(n) {
   const el = document.createElement("button");
   el.type = "button";
-  el.className = "node-card" + (n.id===currentId ? " active" : "") + (n.flagged ? " flagged" : "");
+  const active = n.id === currentId;
+  el.className = "node-card" + (active ? " active" : "") + (n.flagged ? " flagged" : "");
   el.dataset.nodeId = n.id;
-  let turn = "Side to move";
-  try { turn = new Chess(n.fen).turn()==="w" ? "White to move" : "Black to move"; } catch (_) {}
-  const top = document.createElement("div");
+  if (active) el.setAttribute("aria-current","true");
+
+  const top = document.createElement("span");
   top.className = "node-card-top";
-  const move = document.createElement("span");
-  move.textContent = n.id===rootId ? "Starting Position" : sanForNode(n);
-  const ply = document.createElement("span");
-  ply.textContent = "P" + (n.ply+1);
-  if (n.flagged) { const flag=document.createElement("span"); flag.className="node-flag"; flag.textContent="⚑"; flag.setAttribute("aria-label","Flagged position"); top.append(move,flag,ply); }
-  else top.append(move,ply);
-  const turnLabel = document.createElement("div");
-  turnLabel.className = "node-card-turn";
-  turnLabel.textContent = turn;
-  el.append(top,turnLabel,renderMiniBoard(n.fen));
-  const foot = document.createElement("div");
+  const label = cardMoveLabel(n);
+  top.textContent = label;
+  if (n.flagged) {
+    const flag = document.createElement("span");
+    flag.className = "node-flag";
+    flag.textContent = "⚑";
+    flag.setAttribute("aria-hidden","true");
+    top.appendChild(flag);
+  }
+
+  const foot = document.createElement("span");
   foot.className = "node-card-foot";
-  const childCount = document.createElement("span");
-  childCount.textContent = n.children.length + (n.children.length===1 ? " continuation" : " continuations");
-  const branchLabel = document.createElement("span");
-  branchLabel.textContent = n.id===rootId ? "Root" : (n.parentId && nodes[n.parentId] && nodes[n.parentId].children.length>1 ? "Branch" : "");
-  foot.append(childCount,branchLabel);
-  el.appendChild(foot);
-  el.title = "Position " + (n.ply+1) + " · " + turn + " · " + n.fen;
-  el.setAttribute("aria-label","Select position " + (n.ply+1) + ", " + turn);
-  el.addEventListener("click",() => {
-    // Keep the existing carousel DOM alive for card-to-card navigation.
-    cardSelectionInProgress = true;
-    try { gotoNode(n.id); } finally { cardSelectionInProgress = false; }
-  });
+  const turn = n.fen.split(" ")[1] === "b" ? "Black to move" : "White to move";
+  foot.textContent = active ? "Current position" : n.result ? "Game ended" : turn;
+  el.append(top,renderMiniBoard(n),foot);
+  el.setAttribute("aria-label",label + ", position " + (n.ply+1) + (n.result ? ", game ended" : ", " + turn) +
+    (n.flagged ? ", flagged" : ""));
+  el.addEventListener("click",() => gotoNode(n.id));
   return el;
 }
 
 function centerCardInRow(card, behavior = "smooth") {
   if (!card) return;
-  const track = card.closest(".card-row")?.querySelector(".card-track");
-  if (!track) return;
+  const track = card.closest(".card-track");
   const trackRect = track.getBoundingClientRect();
   const cardRect = card.getBoundingClientRect();
-  const currentCardCenter = cardRect.left + cardRect.width/2;
-  const trackCenter = trackRect.left + track.clientWidth/2;
-  const target = track.scrollLeft + currentCardCenter - trackCenter;
-  track.scrollTo({left:Math.max(0,Math.min(target,track.scrollWidth-track.clientWidth)),behavior});
+  const target = track.scrollLeft + cardRect.left + cardRect.width/2 - trackRect.left - track.clientWidth/2;
+  track.scrollTo({left:target,behavior});
+}
+
+function revealCurrentCard() {
+  $("treeViewport").scrollTop = 0;
+  centerCardInRow($("cardView").querySelector(".node-card.active"),"auto");
 }
 
 function renderCardView(revealCurrent = false) {
   const view = $("cardView");
+  const viewport = $("treeViewport");
+  const savedTop = viewport.scrollTop;
+  const focusedNodeId = view.contains(document.activeElement) ? document.activeElement.dataset.nodeId : null;
+  const savedScroll = new Map([...view.querySelectorAll(".card-row")].map(row =>
+    [row.dataset.rowKey,row.querySelector(".card-track").scrollLeft]));
 
-  // Keep each carousel's position across the redraw triggered by selecting a
-  // node. Row keys are based on the branch's starting node, not its display text.
-  const savedScroll = new Map();
-  view.querySelectorAll(".card-row").forEach(row => {
-    const track = row.querySelector(".card-track");
-    if (track && row.dataset.rowKey) savedScroll.set(row.dataset.rowKey,track.scrollLeft);
-  });
-  view.replaceChildren();
-
-  const addRow = (rowKey, title, subtitle, nodeList) => {
-    if (!nodeList.length) return;
+  const addRow = (rowKey, title, subtitle, nodeList, isCurrent = false) => {
     const row = document.createElement("section");
-    row.className = "card-row";
+    row.className = "card-row" + (isCurrent ? " current-line" : "");
     row.dataset.rowKey = rowKey;
+    const head = document.createElement("div");
+    head.className = "card-row-head";
+    const labels = document.createElement("div");
     const heading = document.createElement("h3");
-    heading.className = "card-row-head";
-    heading.append(document.createTextNode(title));
-    if (subtitle) {
-      const small = document.createElement("small");
-      small.textContent = subtitle;
-      heading.appendChild(small);
-    }
-    const carousel = document.createElement("div");
-    carousel.className = "card-carousel";
-    const left = document.createElement("button");
-    left.type = "button"; left.className = "card-arrow"; left.textContent = "‹";
-    left.setAttribute("aria-label","Scroll " + title + " left");
+    heading.textContent = title;
+    const detail = document.createElement("small");
+    detail.textContent = subtitle;
+    labels.append(heading,detail);
+    head.appendChild(labels);
+
     const track = document.createElement("div");
     track.className = "card-track";
-    nodeList.forEach(n => track.appendChild(renderNodeCard(n)));
-    const right = document.createElement("button");
-    right.type = "button"; right.className = "card-arrow"; right.textContent = "›";
-    right.setAttribute("aria-label","Scroll " + title + " right");
-    const scrollTrack = direction => {
-      const amount = Math.max(180,track.clientWidth*0.8);
-      track.scrollBy({left:direction*amount,behavior:"smooth"});
-    };
-    left.addEventListener("click",() => scrollTrack(-1));
-    right.addEventListener("click",() => scrollTrack(1));
-    carousel.append(left,track,right);
-    row.append(heading,carousel);
+    for (const node of nodeList) track.appendChild(renderNodeCard(node));
+
+    if (nodeList.length > 1) {
+      const controls = document.createElement("div");
+      controls.className = "card-row-controls";
+      for (const [direction, glyph, label] of [[-1,"‹","left"],[1,"›","right"]]) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "card-arrow";
+        button.textContent = glyph;
+        button.setAttribute("aria-label","Scroll " + title + " " + label);
+        button.addEventListener("click",() => track.scrollBy({left:direction*track.clientWidth*.8,behavior:"smooth"}));
+        controls.appendChild(button);
+      }
+      head.appendChild(controls);
+    }
+    row.append(head,track);
     view.appendChild(row);
+    track.scrollLeft = savedScroll.get(rowKey) || 0;
   };
 
-  // A row follows a branch through its ordinary continuation. When a fork is
-  // reached, the first child continues that row and each alternative gets a
-  // separate row of its own.
-  const seenRows = new Set();
-  function addBranchRow(startId, title, subtitle) {
-    const rowNodes = [];
-    let id = startId;
-    while (id && nodes[id] && !rowNodes.includes(nodes[id])) {
-      rowNodes.push(nodes[id]);
-      const children = (nodes[id].children || []).map(cid => nodes[cid]).filter(Boolean);
-      if (!children.length) break;
-      if (children.length > 1) {
-        children.slice(1).forEach((child,index) => {
-          if (!seenRows.has(child.id)) {
-            seenRows.add(child.id);
-            addBranchRow(child.id,"Alternate branch from Position " + (nodes[id].ply+1),"Alternative " + (index+1));
-          }
-        });
-      }
-      id = children[0].id;
-    }
-    if (rowNodes.length) addRow("branch:" + startId,title,subtitle,rowNodes);
+  const activeLine = pathTo(currentId).map(id => nodes[id]);
+  const activeIndex = activeLine.length - 1;
+  const alternatives = [];
+  let leaf = activeLine.at(-1);
+  while (leaf.children.length) {
+    leaf = nodes[leaf.children[0]];
+    activeLine.push(leaf);
   }
-
-  const root = nodes[rootId];
-  if (root) {
-    const rootChildren = (root.children || []).map(id => nodes[id]).filter(Boolean);
-    addRow("root","Starting position","Root node",[root]);
-    if (rootChildren.length) {
-      rootChildren.slice(1).forEach((child,index) => {
-        if (!seenRows.has(child.id)) {
-          seenRows.add(child.id);
-          addBranchRow(child.id,"Alternate branch from starting position","Alternative " + (index+1));
-        }
-      });
-      addBranchRow(rootChildren[0].id,"mainline","Primary continuation");
+  const nearestFirst = activeLine.map((node,index) => ({node,index}))
+    .sort((a,b) => Math.abs(a.index-activeIndex)-Math.abs(b.index-activeIndex));
+  for (const {node,index} of nearestFirst) {
+    for (const childId of node.children) {
+      if (childId !== activeLine[index+1]?.id) alternatives.push({parent:node,start:nodes[childId]});
     }
   }
-  if (!view.children.length) {
-    const empty = document.createElement("div");
-    empty.className = "card-empty";
-    empty.textContent = "No positions to display yet.";
-    view.appendChild(empty);
+
+  view.replaceChildren();
+  addRow("current","Current line",activeLine.length === 1 ? "Starting position" : "Position " + (activeIndex+1) + " of " + activeLine.length,activeLine,true);
+  if (alternatives.length) {
+    const heading = document.createElement("h2");
+    heading.className = "card-alternatives";
+    heading.textContent = "Alternate lines";
+    view.appendChild(heading);
+  }
+  for (const {parent,start} of alternatives) {
+    const line = [];
+    let node = start;
+    while (node) {
+      line.push(node);
+      for (const childId of node.children.slice(1)) alternatives.push({parent:node,start:nodes[childId]});
+      node = nodes[node.children[0]];
+    }
+    addRow(start.id,cardMoveLabel(start),parent.id === rootId ? "From the starting position" : "From " + cardMoveLabel(parent),line);
   }
 
-  // Restore each row's exact horizontal position after a rebuild.
-  view.querySelectorAll(".card-row").forEach(row => {
-    const track = row.querySelector(".card-track");
-    if (!track) return;
-    const rowKey = row.dataset.rowKey;
-    if (rowKey && savedScroll.has(rowKey)) track.scrollLeft = savedScroll.get(rowKey);
-  });
-
-  // When entering Card View from the node tree, center the current node in
-  // its own carousel. Other rows retain their independent scroll positions.
-  if (revealCurrent) centerCardInRow(view.querySelector(".node-card.active"),"auto");
+  if (revealCurrent || lastCardPosition !== currentNode()) revealCurrentCard();
+  else viewport.scrollTop = savedTop;
+  lastCardPosition = currentNode();
+  if (focusedNodeId) {
+    [...view.querySelectorAll(".node-card")].find(card => card.dataset.nodeId === focusedNodeId)?.focus({preventScroll:true});
+  }
 }
+
 function setCardViewEnabled(enabled) {
   cardViewEnabled = !!enabled;
   $("treeViewport").classList.toggle("card-mode",cardViewEnabled);
@@ -1356,11 +1780,9 @@ function setCardViewEnabled(enabled) {
   $("treeCanvas").hidden = cardViewEnabled;
   $("cardViewBtn").textContent = cardViewEnabled ? "Tree Map View" : "Card View";
   $("cardViewBtn").setAttribute("aria-pressed",String(cardViewEnabled));
+  $("zoomOutBtn").disabled = $("zoomInBtn").disabled = cardViewEnabled;
   if (cardViewEnabled) {
-    renderCardView();
-    // The tree-map selection becomes the active card. Wait one frame so the
-    // newly visible card view has its final layout before measuring/centering.
-    requestAnimationFrame(() => centerCardInRow($("cardView").querySelector(".node-card.active"),"auto"));
+    renderCardView(true);
   } else {
     const viewport = $("treeViewport");
 
@@ -1384,15 +1806,6 @@ function setCardViewEnabled(enabled) {
 
 function renderTree() {
   if (cardViewEnabled) {
-    if (cardSelectionInProgress) {
-      // The selected card stays in the same DOM and viewport; only its active
-      // styling changes, so selecting it cannot reset or animate the carousel.
-      $("cardView").querySelectorAll(".node-card").forEach(card => {
-        card.classList.toggle("active",card.dataset.nodeId===currentId);
-      });
-      centerCardInRow($("cardView").querySelector('.node-card[data-node-id="' + currentId + '"]'));
-      return;
-    }
     renderCardView();
     return;
   }
@@ -1574,6 +1987,10 @@ function centerNode(id) {
 }
 
 function focusNodeContext(id) {
+  if (cardViewEnabled) {
+    revealCurrentCard();
+    return;
+  }
   const vp=$("treeViewport");
   const {layout,minX,minY}=computeTreeLayout();
   if (!vp.clientWidth || !vp.clientHeight || !layout[id]) return;
@@ -1618,6 +2035,13 @@ function focusNodeContext(id) {
   applyTreeTransform();
 }
 
+for (const [id, factor] of [["zoomOutBtn",1/1.3],["zoomInBtn",1.3]]) {
+  $(id).addEventListener("click",() => {
+    const rect=$("treeViewport").getBoundingClientRect();
+    zoomTree(factor,rect.left+rect.width/2,rect.top+rect.height/2);
+  });
+}
+
 function zoomTree(factor,cx,cy) {
   const vp=$("treeViewport");
   const rect=vp.getBoundingClientRect();
@@ -1643,20 +2067,22 @@ $("treeViewport").addEventListener("wheel",e => {
 },{passive:false});
 
 $("treeViewport").addEventListener("pointerdown",e => {
-  if (e.button!==0 || e.target.closest(".tree-node") || e.target.closest("#cardView") || $("treeViewport").classList.contains("card-mode")) return;
+  if (panState || cardViewEnabled || (e.button!==0 && e.button!==1)) return;
+  if (e.button===0 && e.target.closest(".tree-node")) return;
   e.preventDefault();
-  panState={x:e.clientX,y:e.clientY,tx:treeX,ty:treeY};
+  panState={pointerId:e.pointerId,x:e.clientX,y:e.clientY,tx:treeX,ty:treeY};
   $("treeViewport").classList.add("dragging");
   $("treeViewport").setPointerCapture(e.pointerId);
 });
 $("treeViewport").addEventListener("pointermove",e => {
-  if (!panState) return;
+  if (panState?.pointerId!==e.pointerId) return;
   treeX=panState.tx+e.clientX-panState.x;
   treeY=panState.ty+e.clientY-panState.y;
   treeHasFit=true;
   applyTreeTransform();
 });
-function stopPan() {
+function stopPan(e) {
+  if (panState?.pointerId!==e.pointerId) return;
   panState=null;
   $("treeViewport").classList.remove("dragging");
 }
@@ -1800,6 +2226,7 @@ $("flipBtn").addEventListener("click",() => {
   $("autoFlipBtn").textContent="Auto Flip: Off";
   $("autoFlipBtn").classList.remove("active");
   renderBoard();
+  if (cardViewEnabled) renderCardView();
   saveState();
 });
 
@@ -1809,6 +2236,7 @@ $("autoFlipBtn").addEventListener("click",() => {
   $("autoFlipBtn").classList.toggle("active",autoFlip);
   if (autoFlip) flipped=chess.turn()==="b";
   renderBoard();
+  if (cardViewEnabled) renderCardView();
   saveState();
 });
 
@@ -1834,6 +2262,8 @@ $("deleteBtn").addEventListener("click",async () => {
 $("newGameBtn").addEventListener("click",async () => {
   if (!await appConfirm("Start a new game? The current tree will be replaced.")) return;
   chess.reset();
+  resetEnginePosition();
+  enginePaused=false;
   flipped=false;
   autoFlip=false;
   treeDirection="down";
@@ -1844,6 +2274,7 @@ $("newGameBtn").addEventListener("click",async () => {
   treeY=40;
   treeHasFit=false;
   initTree();
+  startComputerTurn();
 });
 
 function exportData() {
@@ -1852,7 +2283,8 @@ function exportData() {
     version:1,
     exportedAt:new Date().toISOString(),
     rootId,currentId,nextId,flipped,autoFlip,treeDirection,
-    nodes:Object.values(nodes)
+    nodes:Object.values(nodes),
+    ...(pgnMetadata ? {pgn:pgnMetadata} : {})
   };
 }
 
@@ -1881,30 +2313,82 @@ $("importFile").addEventListener("change",async e => {
     const imported=validateImport(parsed);
     if (!await appConfirm("Replace the current tree with the imported tree?")) return;
 
-    nodes=imported.nodes;
-    rootId=imported.rootId;
-    currentId=imported.currentId;
-    nextId=imported.nextId;
-    flipped=imported.flipped;
-    autoFlip=imported.autoFlip;
-    treeDirection=imported.treeDirection;
-
-    chess.load(nodes[currentId].fen);
-    $("autoFlipBtn").textContent=autoFlip ? "Auto Flip: On" : "Auto Flip: Off";
-    $("autoFlipBtn").classList.toggle("active",autoFlip);
-    treeHasFit=false;
-    selectedSquare=null;
-    legalTargets=[];
-    const cm=currentNode().move;
-    lastMove=cm ? {from:cm.from,to:cm.to} : null;
-    renderAll();
-    fitTree();
-    focusNodeContext(currentId);
-    saveState();
+    applyImportedTree(imported);
   } catch (err) {
     appAlert("Couldn't import this tree: "+err.message);
   }
 });
+
+$("importPgnBtn").addEventListener("click",() => $("importPgnFile").click());
+
+$("importPgnFile").addEventListener("change", async event => {
+  const file = event.target.files[0];
+  event.target.value = "";
+  if (!file) return;
+  try {
+    const games = readPgnGames(await file.text());
+    if (!games.length) throw new Error("No games found.");
+    const choices = games.map(({game},index) => {
+      const tags = game?.tags;
+      const players = [tags?.White,tags?.Black].filter(Boolean).join(" vs ");
+      const label = [players,tags?.Event].filter(Boolean).join(" · ");
+      return (index + 1) + ". " + (game ? label || "Untitled game" : "Invalid game");
+    });
+    while (true) {
+      const index = games.length === 1 ? 0 : await showAppDialog({
+        title:"Choose a PGN game",
+        message:games.length + " games found. Import one as the active tree.",
+        kind:"select",choices
+      });
+      if (index === null) return;
+      let imported;
+      try {
+        if (games[index].error) throw new Error(games[index].error);
+        imported = buildPgnTree(games[index].game,makeNode,storeMove);
+      } catch (error) {
+        if (games.length === 1) throw error;
+        await appAlert("Game " + (index + 1) + ": " + error.message,"Couldn’t import game");
+        continue;
+      }
+      const summary = Object.keys(imported.nodes).length + " positions, " +
+        imported.mainLineLength + " main-line moves, " + imported.variations + " variations.";
+      const message = summary + "\n\nReplace the current tree with this game?" +
+        "\nComments and numeric annotations are kept where supported. Clock and drawing annotations may be omitted.";
+      if (!await appConfirm(message,"Import PGN")) return;
+      applyImportedTree({...imported,flipped,autoFlip,treeDirection});
+      await appAlert(summary,"PGN imported");
+      return;
+    }
+  } catch (error) {
+    await appAlert(error.message,"Couldn’t import PGN");
+  }
+});
+
+function applyImportedTree(imported) {
+  resetEnginePosition(true);
+  nodes=imported.nodes;
+  rootId=imported.rootId;
+  currentId=imported.currentId;
+  nextId=imported.nextId;
+  flipped=imported.flipped;
+  autoFlip=imported.autoFlip;
+  treeDirection=imported.treeDirection;
+  pgnMetadata=imported.pgn;
+
+  chess.load(nodes[currentId].fen);
+  if (autoFlip) flipped = chess.turn() === "b";
+  $("autoFlipBtn").textContent=autoFlip ? "Auto Flip: On" : "Auto Flip: Off";
+  $("autoFlipBtn").classList.toggle("active",autoFlip);
+  treeHasFit=false;
+  selectedSquare=null;
+  legalTargets=[];
+  const cm=currentNode().move;
+  lastMove=cm ? {from:cm.from,to:cm.to} : null;
+  renderAll();
+  fitTree();
+  focusNodeContext(currentId);
+  saveState();
+}
 
 function validateImport(data) {
   if (!data || data.format!=="ChessTheInfinity" || !Array.isArray(data.nodes)) {
@@ -1921,6 +2405,7 @@ function validateImport(data) {
     const test=new Chess();
     if (!test.load(n.fen)) throw new Error("Invalid chess position: "+n.id);
 
+    const annotation=cleanPgnAnnotation(n.pgn);
     incoming[n.id]={
       id:n.id,
       flagged:n.flagged===true,
@@ -1930,7 +2415,8 @@ function validateImport(data) {
       ply:Number.isInteger(n.ply) ? n.ply : 0,
       children:Array.isArray(n.children) ? n.children.slice() : [],
       createdAt:n.createdAt || Date.now(),
-      result:normalizeResult(n.result)
+      result:normalizeResult(n.result),
+      ...(annotation ? {pgn:annotation} : {})
     };
   });
 
@@ -1968,6 +2454,7 @@ function validateImport(data) {
     nextId:Number.isInteger(data.nextId) ? data.nextId : Object.keys(incoming).length+1,
     flipped:!!data.flipped,
     autoFlip:!!data.autoFlip,
+    pgn:cleanPgnMetadata(data.pgn),
     treeDirection:DIRECTIONS.some(d => d.key===data.treeDirection) ? data.treeDirection : "down"
   };
 }
@@ -1997,6 +2484,7 @@ function loadSavedState() {
     flipped=data.flipped;
     autoFlip=data.autoFlip;
     treeDirection=data.treeDirection;
+    pgnMetadata=data.pgn;
     chess.load(nodes[currentId].fen);
 
     $("autoFlipBtn").textContent=autoFlip ? "Auto Flip: On" : "Auto Flip: Off";
@@ -2143,7 +2631,14 @@ async function importAppearanceLibrary(file){
  }
  saveAppearanceStore();refreshAppearanceSelects();appAlert("Appearance library import complete. Imported: "+imported+". Skipped: "+skipped+".");
 }
-function openAppearanceSettings(){beginAppearanceEdit();$("appearanceSettingsDialog").showModal();}
+function openAppearanceSettings(){
+  if (engineSearch) {
+    resetEnginePosition(true);
+    renderEngineControls();
+  }
+  beginAppearanceEdit();
+  $("appearanceSettingsDialog").showModal();
+}
 $("appearanceBtn").addEventListener("click",openAppearanceSettings);
 $("closeAppearanceSettingsBtn").addEventListener("click",()=>closeAppearanceDialog($("appearanceSettingsDialog")));
 $("appearanceSettingsDialog").addEventListener("close",()=>{appearanceDraft=null;appearancePreviewing=false;applyAppearanceCss(appearanceStore.current);});
@@ -2156,23 +2651,24 @@ window.addEventListener("resize",() => {
   if (!treeHasFit) fitTree();
 });
 
-if (!window.Chess) {
-  $("saveStatus").textContent="Chess library unavailable";
-  appAlert("The chess rules library could not load. Check your internet connection and reload this page.");
-} else {
-  loadAppearanceStore();
-  const restored = loadSavedState();
-  if (!restored) initTree();
-  else {
-    renderAll();
-    $("saveStatus").textContent = "Saved game restored";
-  }
+loadAppearanceStore();
+const restored = loadSavedState();
+if (!restored) initTree();
+else {
+  renderAll();
+  $("saveStatus").textContent = "Saved game restored";
+}
 
-  applyAppearanceCss(appearanceStore.current);
-  refreshAppearanceSelects();
-  requestAnimationFrame(() => {
-    if (!treeHasFit) fitTree();
-    focusNodeContext(currentId);
+applyAppearanceCss(appearanceStore.current);
+refreshAppearanceSelects();
+requestAnimationFrame(() => {
+  if (!treeHasFit) fitTree();
+  focusNodeContext(currentId);
+});
+
+if (window.isSecureContext && location.protocol !== "file:" && "serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./offline.js").catch(error => {
+    console.warn("Offline hosting cache could not be prepared:",error);
   });
 }
 })();

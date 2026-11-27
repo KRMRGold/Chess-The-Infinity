@@ -1,8 +1,9 @@
 # Chess the Infinity
-## Maintenance Document v1.4.3
+## Maintenance Document v1.6.4
 
-- **Document version:** 1.4.3
-- **Current application version:** 1.32.0
+- **Document version:** 1.6.4
+- **Current accepted local application:** 1.34.3
+- **Prior baseline:** 1.32.0, recoverable from commit `a4929e6`.
 - **Current implementation filename:** `index.html`
 - **Current source:** [index.html](./index.html)
 - **Purpose:** This document records the current standalone repository implementation, confirmed behavior, intended future features, acceptance tests, and development workflow. It is the operational maintenance reference for this repository.
@@ -19,10 +20,14 @@ The defining feature is the freedom to explore alternate move histories while pr
 
 ### 2.1 Current code
 
-- Single-file browser application: `index.html` (application version 1.32.0).
-- Card View is implemented as an alternate visualization of the same node tree, with branch rows and horizontal card carousels.
+- The browser interface lives in `index.html`. PGN conversion, the offline worker, and the pinned third-party scripts are sibling files and assets.
+- Card View puts the selected line first and centers the current position where space permits. The left edge starts at the first card. Alternate lines appear below, closest forks first, with the move at each fork shown in the heading. Each position appears once. The mini-boards mark the move and follow the main board orientation.
 - Node flagging is implemented: each node can be flagged/unflagged, with tree-order flag navigation and a direct-jump flag list.
-- Uses chess.js 0.10.3 from external CDN scripts for chess rules and position validation.
+- Uses the bundled `vendor/chess.js` 0.10.3 for chess rules and position validation.
+- On narrow or short viewports, the board and tree stack vertically and the page scrolls. The board stays square and the tree has dedicated zoom buttons in the stacked layout.
+- The app opens directly from the project folder. On a secure host, `offline.js` caches the app and its scripts after the first successful online load.
+- Lozza 11.0 runs in a dedicated Blob worker. Easy, Medium, and Hard set different search depths. The engine may also stop at its time limit. The color selector names the side controlled by the computer. Automatic moves wait at least 700 ms and mark the source and destination until the user moves or leaves that position. The computer can also suggest a move. Navigating to a different position pauses automatic play and invalidates pending results.
+- PGN Parser 1.4.19 reads local game files. A multi-game file offers a picker, and the selected game replaces the tree only after a legal replay and confirmation. Nested variations become branches. The import stores supported headers, results, comments, and numeric annotations. Advanced clock and drawing annotations may be omitted.
 - Tree, board, dialogs, appearance controls, and persistence logic live in the HTML file.
 - Game state is autosaved in browser `localStorage`; appearance settings use a separate local-storage key.
 - JSON export downloads a complete Chess the Infinity tree. JSON import validates the tree and asks before replacing the current game.
@@ -73,9 +78,12 @@ The inspected `exportData()` function exports:
   flipped,
   autoFlip,
   treeDirection,
-  nodes: Object.values(nodes)
+  nodes: Object.values(nodes),
+  pgn   // optional PGN game headers and game comment
 }
 ```
+
+Imported move nodes can also contain optional `pgn` comments and numeric annotations.
 
 The validator checks the format identifier, node IDs and FENs, root and current positions, parent/child consistency, cycles, and reachability from the root. Import currently replaces the active game tree after explicit confirmation.
 
@@ -91,7 +99,7 @@ The validator checks the format identifier, node IDs and FENs, root and current 
 - Tree-side Back and Forward buttons are present.
 - Existing controls include New Game, Delete Future, JSON Import/Export, board flip and Auto Flip, move history, and appearance settings.
 - The board uses chess.js to validate and apply legal moves.
-- The current import accepts **Chess the Infinity JSON**, not PGN. PGN import is not implemented in v1.32.0.
+- The separate JSON and PGN actions both validate before replacing the current tree.
 - The code includes shared themed dialogs for alerts, confirmations, and text prompts, plus a custom four-piece promotion chooser.
 - No browser-native `alert()`, `confirm()`, or `prompt()` calls remain in the inspected source.
 - Appearance settings are separate from the game-tree save. Color presets must not be reintroduced into the user-facing appearance workflow.
@@ -109,6 +117,24 @@ User-confirmed behavior from the project's history includes:
 - The user tested node flagging in v1.32.0 and reported that it “works pretty well.” This confirms initial functional acceptance, but not exhaustive testing of persistence, wraparound, branch deletion, or responsive-layout edge cases.
 
 This is user-reported verification, not an automated exhaustive test suite. Do not claim every historical feature or edge case has been retested in the latest build. Keep regression testing for existing behavior.
+
+Candidate v1.33.0 was exercised in headless Chrome with a disposable profile, using local files and a loopback host. The checks passed at 320 × 568, 390 × 844, 844 × 390, and 1366 × 820. They covered touch input at 320 px, automatic computer replies, hints, cancellation when navigating, nested PGN variations, malformed-file recovery, custom starting FEN, promotion, castling, metadata persistence, and the existing JSON fixture. Hosted offline reload and hints passed with networking disabled in the test browser. A physical phone and the public deployment were not tested for this candidate.
+
+Candidate v1.33.1 passed the same headless Chrome checks. Added checks covered both computer colors, the minimum move delay, the two highlighted squares, the move announcement, and board flipping.
+
+Candidate v1.33.2 passed the same headless Chrome checks. Added checks covered the selected-square treatment, legal-move dots, capture rings, suggestion arrow geometry after flipping, and clearing the arrow when the position changes. The board cues were also visually inspected at a 390 px viewport.
+
+Candidate v1.33.3 additionally passed desktop Chrome checks for right-drag previews, placing and toggling multiple arrows, canceling a drag outside the board, board flipping, engine hints, and left-click clearing. The arrows are temporary annotations for the displayed position.
+
+Candidate v1.33.4 passed the Chrome checks and added coverage for drawing order, renumbering after removal, and keeping the numbers upright when the board flips. The numbered arrows were also reviewed in a desktop browser screenshot.
+
+Candidate v1.34.0 passed the Chrome regression checks. Card View checks covered row order, branch labels, one card per position, nested alternate selection, board orientation, move highlights, independent scrolling at 320 px, recentering, and switching back to Tree Map View.
+
+Candidate v1.34.1 passed the same Chrome checks, including a check that the Current line stops at its first card when scrolled left at 320 px.
+
+Candidate v1.34.2 passed the Chrome checks, including verifying that suggestion text appears beside the button at desktop width and below it at 390 px and 320 px.
+
+Candidate v1.34.3 passed the Chrome checks, including middle-button panning from a Tree Map node or background, primary-button panning, and Card View isolation.
 
 ## 4. Development Rules
 
@@ -161,15 +187,13 @@ At every repair loop, keep the last known-working code recoverable. A candidate 
 
 ## 7. Requested Future Features and Difficulty
 
-Difficulty is a planning estimate relative to the current v1.32.0 single-file app, not a promise. Scale: 1 easy, 2 manageable, 3 moderate, 4 hard, 5 very hard.
+Difficulty is a planning estimate relative to the app. Scale: 1 easy, 2 manageable, 3 moderate, 4 hard, 5 very hard.
 
 | Feature | Estimated difficulty | Main work and risks |
 |---|---:|---|
 | Goal view: branch starts and flagged nodes | 2–3/5 | Add a focused view/filter that shows only branch-start nodes and flagged nodes, to help the user review important alternatives for a goal. A node that is both a branch start and flagged should not appear as a confusing duplicate. Selecting a result must select the actual node and update the playable board. Define whether the view combines both categories by default and how it handles the root/current node. |
 | Existing White/Black node-tree filtering idea | 2/5 | Retain as a possible future view/filter, but clarify whether White/Black means the side that moved, the side to move, or node color before implementation. Keep the active node easy to locate and do not mutate the tree. |
-| In-app PGN-to-JSON converter/importer | 3/5 | Parse PGN, replay legal moves with chess.js, and create valid node records using the existing tree schema. Handle headers, comments, result markers, invalid moves, and PGN variations deliberately. Do not confuse PGN with the existing JSON format. |
 | Last-known target position and progression toward it | 3–4/5 | Define what “camera” means in the UI, persist the target if desired, and provide forward/back progression along its path when the active node belongs to that tree. Specify behavior when the user jumps to a different branch or the target is deleted. |
-| Local computer opponent | 3–4/5 | Integrate an existing chess engine such as Stockfish rather than building an engine from scratch. Test worker/CDN loading, move legality, user-selected side, engine strength, responsiveness, and interaction with branching. Browser hosting and engine asset loading must be planned. |
 | Online multiplayer | 5/5 | Requires a real-time communication and shared-state service, identity/room strategy, authoritative move validation, reconnect behavior, conflict handling, and security. GitHub Pages alone cannot host the server component. Not impossible, but a major architecture expansion. |
 
 ### Relative comparison with the other app concepts
@@ -185,10 +209,8 @@ These are qualitative comparisons based on the described designs, not a full sou
 Do not implement this list without a design pass for the selected feature. Recommended order:
 
 1. **Goal view** showing only branch starts and flagged nodes.
-2. **PGN import/conversion** into the existing node tree.
-3. **Target position and progression navigation** after the interaction model is specified.
-4. **Local computer opponent** using an existing engine.
-5. **Multiplayer** only after deciding on a backend and the desired online experience.
+2. **Target position and progression navigation** after the interaction model is specified.
+3. **Multiplayer** only after deciding on a backend and the desired online experience.
 
 The user may reorder, defer, or cancel any feature. “Finished” means finished to the scope the user chooses, not that every possible feature must be built.
 
@@ -206,7 +228,7 @@ For every feature:
 
 Additional feature-specific acceptance tests:
 
-### Proposed Card View navigation redesign: branch-centered carousel rows (not implemented)
+### Earlier Card View proposal: alternate rows above and below
 
 The current Card View works as an alternate representation of the game tree, but its existing layout is difficult to navigate when many branches are present. The proposed redesign keeps the existing card and node model while changing how the visible branch neighborhood is arranged.
 
@@ -324,23 +346,22 @@ When the user declares the app complete to the desired scope:
 
 ## Current Status
 
-- **Maintenance document:** v1.4.3 (stored at the stable path `ChessTheInfinity-Maintenance.md`; older revisions remain in Git history, not as separate files).
-- **Current application version:** 1.32.0 (the version identified by the `index.html` document title).
+- **Maintenance document:** v1.6.4 (stored at the stable path `ChessTheInfinity-Maintenance.md`; older revisions remain in Git history, not as separate files).
+- **Current accepted local application:** v1.34.3 in `index.html`. The user reviewed the changes and reported they look good.
 - **Current source:** [index.html](./index.html).
-- **Latest user-confirmed feature:** node flagging in v1.32.0. The user tested it and reported that it works pretty well.
+- **Historical user confirmation:** the user tested node flagging in v1.32.0 and reported that it worked pretty well.
 - **Implemented flag controls:** Flag/Unflag Position, Previous Flag, Next Flag, and a direct-jump flag list. Navigation follows tree traversal order across all branches and wraps at either end.
 - **Implemented visual treatment:** flag icon and distinct gold highlight for flagged nodes in Tree View and Card View.
 - **Persistence:** flag state is optional node metadata, defaults to false for older data, and is included with node data for JSON export/import. The user has not reported exhaustive testing of every persistence and deletion edge case.
 - **Historical view verification:** switching from Card View to Tree View was user-confirmed to center the selected node reliably in v1.31.12; the current v1.32.0 source builds on that implementation.
-- **Testing status:** user-confirmed that node flagging works pretty well; source checks were also performed after commit. This is not an automated exhaustive regression suite.
+- **Testing status:** v1.34.3 passed local Chrome checks described in section 3.
 - **Save model:** `ChessTheInfinity` JSON format v1. The optional `flagged` node property preserves backward compatibility with older saves.
-- **Existing import/export:** JSON game-tree import/export is implemented. PGN import is not implemented.
+- **Import and export:** v1.33.0 adds PGN import, including nested variations and optional metadata that round-trips through JSON.
 - **Next feature:** a goal-focused view showing branch-start nodes and flagged nodes, without duplicate entries for nodes matching both categories.
 - **Deferred idea:** White/Black node-tree filtering remains a possible future feature; its exact meaning must be clarified before implementation.
-- **Known limitation:** this is a static browser app using external chess.js CDN scripts; online multiplayer requires additional backend infrastructure.
-- **Deployment:** GitHub Pages deployment run #11 succeeded on November 3, 2026, for commit `1196beea82b4200086de3c8038e0ab5606a43c57`. The Actions history shows automatic deployment runs following updates to `main`.
-- **Current feature queue:** goal-focused view for branch starts and flagged nodes; proposed branch-centered Card View redesign; in-app PGN-to-JSON import; target-position progression navigation; a computer opponent; and possible multiplayer.
+- **Offline availability:** local folder use and cached hosted use passed Chrome checks. Physical mobile browser behavior remains unverified.
+- **Deployment:** GitHub Pages deployment run #11 succeeded on November 3, 2026, for commit `1196beea82b4200086de3c8038e0ab5606a43c57`. The Actions history shows automatic deployment runs following updates to `main`. The accepted v1.34.3 changes are local and have not been deployed from this checkout.
+- **Current feature queue:** Goal View, target-position progression, and possible multiplayer.
 
-- **New design idea (not implemented):** branch-centered Card View with the current branch in a central left/right row and independently horizontally scrollable alternate-branch rows above and below. See “Proposed Card View navigation redesign” and its acceptance checks. The existing Card View remains the current implementation until a future code candidate is built and tested.
-- **Repository migration:** `index.html` is the sole current application source in this standalone repository. The duplicate versioned HTML file was removed during the repository move; the former repository is not a current source location.
-- **Versioning:** application and maintenance-document versions are independent. The current app is v1.32.0; this maintenance document is v1.4.3. Git history preserves repository changes.
+- **Earlier design proposal:** branch-centered Card View with the current branch in a central left/right row and independently horizontally scrollable alternate-branch rows above and below. See “Earlier Card View proposal: alternate rows above and below” and its acceptance checks. Candidate v1.34.0 implements the current line at the top with alternates below.
+- **Application source:** `index.html`, `pgn-import.js`, `offline.js`, and the bundled scripts in `vendor/`.
