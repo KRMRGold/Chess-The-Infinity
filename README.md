@@ -22,11 +22,11 @@ Open `index.html` in a browser with the rest of the project folder in place. The
 
 ## Current files
 
-- [index.html](./index.html) — current browser application (v1.34.3).
+- [index.html](./index.html) — current browser application (v1.34.5 candidate).
 - [pgn-import.js](./pgn-import.js) — replays PGN games into the branching tree.
 - [offline.js](./offline.js) — browser cache for the hosted app.
 - [vendor](./vendor) — chess.js 0.10.3, PGN Parser 1.4.19, and Lozza 11.0 with their license notices.
-- [ChessTheInfinity-Maintenance.md](./ChessTheInfinity-Maintenance.md) — current implementation notes, verified behavior, feature queue, and acceptance checks (document version 1.6.4).
+- [ChessTheInfinity-Maintenance.md](./ChessTheInfinity-Maintenance.md) — current implementation notes, verified behavior, feature queue, and acceptance checks (document version 1.6.5).
 - [ChessTheInfinity-Milestone.md](./ChessTheInfinity-Milestone.md) — reconstruction-oriented project specification.
 - [Development-State-Machine-Workflow-v1.2.0.md](./Development-State-Machine-Workflow-v1.2.0.md) — reusable development workflow adopted by this repository.
 - [testgameV03.json](./testgameV03.json) — example game file for checking JSON import.

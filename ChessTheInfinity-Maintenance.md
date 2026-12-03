@@ -1,7 +1,7 @@
 # Chess the Infinity
-## Maintenance Document v1.6.4
+## Maintenance Document v1.6.5
 
-- **Document version:** 1.6.4
+- **Document version:** 1.6.5
 - **Current accepted local application:** 1.34.3
 - **Prior baseline:** 1.32.0, recoverable from commit `a4929e6`.
 - **Current implementation filename:** `index.html`
@@ -365,3 +365,10 @@ When the user declares the app complete to the desired scope:
 
 - **Earlier design proposal:** branch-centered Card View with the current branch in a central left/right row and independently horizontally scrollable alternate-branch rows above and below. See “Earlier Card View proposal: alternate rows above and below” and its acceptance checks. Candidate v1.34.0 implements the current line at the top with alternates below.
 - **Application source:** `index.html`, `pgn-import.js`, `offline.js`, and the bundled scripts in `vendor/`.
+
+
+### Responsive main-board piece sizing — v1.34.5 candidate
+
+- Main-board glyphs now use `10.5cqmin` relative to the existing size-contained square board (84% of a square's side), replacing the viewport-based 22–58px clamp. Mini-board and promotion sizing remain unchanged.
+- Standalone offline cache version advances to v1.34.5 to avoid retaining the previous HTML.
+- Source check: exact scoped CSS and version substitutions inspected. Browser resize, promotion, and offline reload checks not run in this GitHub-only editing session. Verify narrow, wide, and short windows and the embedded view before acceptance. The prior accepted baseline above is unchanged.
