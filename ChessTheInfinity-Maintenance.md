@@ -1,7 +1,7 @@
 # Chess the Infinity
-## Maintenance Document v1.6.6
+## Maintenance Document v1.6.7
 
-- **Document version:** 1.6.6
+- **Document version:** 1.6.7
 - **Current accepted local application:** 1.34.3
 - **Prior baseline:** 1.32.0, recoverable from commit `a4929e6`.
 - **Current implementation filename:** `index.html`
@@ -194,6 +194,7 @@ Difficulty is a planning estimate relative to the app. Scale: 1 easy, 2 manageab
 | Goal view: branch starts and flagged nodes | 2–3/5 | Add a focused view/filter that shows only branch-start nodes and flagged nodes, to help the user review important alternatives for a goal. A node that is both a branch start and flagged should not appear as a confusing duplicate. Selecting a result must select the actual node and update the playable board. Define whether the view combines both categories by default and how it handles the root/current node. |
 | Existing White/Black node-tree filtering idea | 2/5 | Retain as a possible future view/filter, but clarify whether White/Black means the side that moved, the side to move, or node color before implementation. Keep the active node easy to locate and do not mutate the tree. |
 | Last-known target position and progression toward it | 3–4/5 | Define what “camera” means in the UI, persist the target if desired, and provide forward/back progression along its path when the active node belongs to that tree. Specify behavior when the user jumps to a different branch or the target is deleted. |
+| Computer vs. computer (spectator play) | 2–3/5 | Let the existing chess engine control both sides, optionally with independent difficulty settings. Pace automatic moves, support pause/resume and manual takeover, retain the branching tree and camera tracking, and stop at terminal positions. No online multiplayer service is needed. |
 | Online multiplayer | 5/5 | Requires a real-time communication and shared-state service, identity/room strategy, authoritative move validation, reconnect behavior, conflict handling, and security. GitHub Pages alone cannot host the server component. Not impossible, but a major architecture expansion. |
 
 ### Relative comparison with the other app concepts
@@ -210,7 +211,8 @@ Do not implement this list without a design pass for the selected feature. Recom
 
 1. **Goal view** showing only branch starts and flagged nodes.
 2. **Target position and progression navigation** after the interaction model is specified.
-3. **Multiplayer** only after deciding on a backend and the desired online experience.
+3. **Computer vs. computer** as an optional fun spectator feature; may be brought forward independently of Goal View and target navigation.
+4. **Multiplayer** only after deciding on a backend and the desired online experience.
 
 The user may reorder, defer, or cancel any feature. “Finished” means finished to the scope the user chooses, not that every possible feature must be built.
 
@@ -325,6 +327,14 @@ The current Card View works as an alternate representation of the game tree, but
 - Users can still explore branches and manually alter the computer's prior choice as supported by the existing app design.
 - UI remains responsive while the engine thinks.
 
+### Computer vs. computer (proposed)
+- Offer an optional Both Sides / Computer vs. Computer mode alongside the existing manual and single-computer modes; default behavior remains unchanged.
+- Reuse the bundled engine for alternating turns, with one active search at a time. Consider independent White/Black difficulty settings and an adjustable delay between moves; do not require two simultaneous engine instances.
+- Each legal engine move is recorded through the existing move/branch path and follows the current-position camera. Existing branches remain intact.
+- Provide pause/resume and manual takeover; jumping to another node pauses automatic play until explicitly resumed. Stop on terminal positions and discard stale engine results after navigation, reset, or mode changes.
+- Acceptance: start from the initial or a selected nonterminal position, observe alternating legal White/Black moves, pause without an extra late move, resume, change to manual or single-computer play, verify branching and saved game behavior, and verify automatic play stops at game end. Confirm the current modes still work.
+- This is a future feature, not implemented or runtime-tested.
+
 ### Multiplayer
 - Two clients remain synchronized on the authoritative position.
 - Illegal or duplicate moves are rejected.
@@ -355,7 +365,7 @@ When the user declares the app complete to the desired scope:
 
 ## Current Status
 
-- **Maintenance document:** v1.6.6 (stored at the stable path `ChessTheInfinity-Maintenance.md`; older revisions remain in Git history, not as separate files).
+- **Maintenance document:** v1.6.7 (stored at the stable path `ChessTheInfinity-Maintenance.md`; older revisions remain in Git history, not as separate files).
 - **Current accepted local application:** v1.34.3 in `index.html`. The user reviewed the changes and reported they look good.
 - **Current source:** [index.html](./index.html).
 - **Historical user confirmation:** the user tested node flagging in v1.32.0 and reported that it worked pretty well.
@@ -370,7 +380,7 @@ When the user declares the app complete to the desired scope:
 - **Deferred idea:** White/Black node-tree filtering remains a possible future feature; its exact meaning must be clarified before implementation.
 - **Offline availability:** local folder use and cached hosted use passed Chrome checks. Physical mobile browser behavior remains unverified.
 - **Deployment:** GitHub Pages deployment run #11 succeeded on November 3, 2026, for commit `1196beea82b4200086de3c8038e0ab5606a43c57`. The Actions history shows automatic deployment runs following updates to `main`. The accepted v1.34.3 changes are local and have not been deployed from this checkout.
-- **Current feature queue:** Goal View, target-position progression, and possible multiplayer.
+- **Current feature queue:** Goal View, target-position progression, optional computer-vs-computer spectator play, and possible multiplayer.
 
 - **Earlier design proposal:** branch-centered Card View with the current branch in a central left/right row and independently horizontally scrollable alternate-branch rows above and below. See “Earlier Card View proposal: alternate rows above and below” and its acceptance checks. Candidate v1.34.0 implements the current line at the top with alternates below.
 - **Application source:** `index.html`, `pgn-import.js`, `offline.js`, and the bundled scripts in `vendor/`.
