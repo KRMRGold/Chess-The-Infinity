@@ -1,7 +1,7 @@
 "use strict";
 
 const cachePrefix = "chess-infinity-" + self.registration.scope + "-";
-const cacheName = cachePrefix + "v1.34.5";
+const cacheName = cachePrefix + "v1.35.0";
 const appUrl = new URL("index.html", self.registration.scope).href;
 const offlineFiles = [
   "index.html",

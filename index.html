@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.34.5</title>
+<title>Chess the Infinity v1.35.0</title>
 <script src="vendor/chess.js"></script>
 <script src="vendor/pgn-parser.js"></script>
 <script src="pgn-import.js"></script>
@@ -93,6 +93,17 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
   grid-template-rows:repeat(8,minmax(0,1fr));
   border:3px solid #090b10; border-radius:3px;
   box-shadow:0 12px 36px #0005; container-type:size;
+}
+.board .piece { touch-action:none; }
+.board .piece.drag-source { opacity:0; }
+.piece.piece-drag-ghost {
+  position:fixed; z-index:1000; pointer-events:none; margin:0;
+  transform:translate(-50%,-50%); cursor:grabbing; user-select:none;
+}
+.annotation-square {
+  position:absolute; width:12.5%; height:12.5%;
+  background:rgba(235,72,62,.40); box-shadow:inset 0 0 0 2px rgba(185,38,33,.75);
+  pointer-events:none;
 }
 .square {
   position:relative; display:flex; justify-content:center;
@@ -939,8 +950,10 @@ let engineSearch = null;
 let engineSuggestion = null;
 let engineMessage = "";
 const boardAnnotations = new Map();
+const highlightedSquares = new Set();
 let annotationPosition = null;
 let arrowDraft = null;
+let pieceDrag = null;
 
 function makeNode(id,parentId,move,fen,ply) {
   return {
@@ -1076,15 +1089,29 @@ function sanForNode(node) {
   return node.move.san || node.move.from + "–" + node.move.to;
 }
 
-function handleSquareClick(square) {
-  if (boardAnnotations.size || arrowDraft) {
-    boardAnnotations.clear();
-    arrowDraft = null;
-    renderBoardAnnotations();
-  }
-  if (currentNode().result || chess.game_over() || isComputerTurn()) return;
-  const piece = chess.get(square);
+function clearBoardAnnotations() {
+  if (!boardAnnotations.size && !highlightedSquares.size && !arrowDraft) return;
+  boardAnnotations.clear();
+  highlightedSquares.clear();
+  arrowDraft = null;
+  renderBoardAnnotations();
+}
 
+function clearPieceSelection() {
+  if (!selectedSquare && !legalTargets.length) return;
+  selectedSquare = null;
+  legalTargets = [];
+  renderBoard();
+}
+
+function handleSquareClick(square) {
+  clearBoardAnnotations();
+  if (currentNode().result || chess.game_over() || isComputerTurn()) return;
+  if (selectedSquare === square) {
+    clearPieceSelection();
+    return;
+  }
+  const piece = chess.get(square);
   if (selectedSquare && legalTargets.includes(square)) {
     attemptMove(selectedSquare,square);
     return;
@@ -1095,9 +1122,7 @@ function handleSquareClick(square) {
     renderBoard();
     return;
   }
-  selectedSquare = null;
-  legalTargets = [];
-  renderBoard();
+  clearPieceSelection();
 }
 
 function addBoardArrow(layer,move,arrowClass,order) {
@@ -1132,6 +1157,15 @@ function addBoardArrow(layer,move,arrowClass,order) {
 function renderBoardAnnotations() {
   const layer = $("boardAnnotations");
   layer.replaceChildren();
+  for (const square of highlightedSquares) {
+    const file = square.charCodeAt(0)-97;
+    const rank = Number(square[1])-1;
+    const mark = document.createElement("span");
+    mark.className = "annotation-square";
+    mark.style.left = (flipped ? 7-file : file)*12.5 + "%";
+    mark.style.top = (flipped ? rank : 7-rank)*12.5 + "%";
+    layer.appendChild(mark);
+  }
   let order = 1;
   for (const arrow of boardAnnotations.values()) {
     addBoardArrow(layer,arrow,"annotation-arrow",order++);
@@ -1149,7 +1183,7 @@ function squareAtPointer(event) {
 
 annotationBoard.addEventListener("contextmenu",event => event.preventDefault());
 annotationBoard.addEventListener("pointerdown",event => {
-  if (event.button !== 2 || arrowDraft) return;
+  if (event.button !== 2 || arrowDraft || pieceDrag) return;
   const from = squareAtPointer(event);
   if (!from) return;
   event.preventDefault();
@@ -1171,6 +1205,9 @@ window.addEventListener("pointerup",event => {
     const key = from + to;
     if (boardAnnotations.has(key)) boardAnnotations.delete(key);
     else boardAnnotations.set(key,{from,to});
+  } else if (to === from) {
+    if (highlightedSquares.has(from)) highlightedSquares.delete(from);
+    else highlightedSquares.add(from);
   }
   arrowDraft = null;
   renderBoardAnnotations();
@@ -1183,13 +1220,115 @@ for (const type of ["pointercancel","lostpointercapture"]) {
   });
 }
 
+// Keep click-to-move and dragging on the same legal-move path.
+// Capture on the stable board element, not its re-rendered square children.
+function cancelPieceDrag() {
+  const drag = pieceDrag;
+  if (!drag) return;
+  pieceDrag = null;
+  drag.ghost?.remove();
+  drag.source?.classList.remove("drag-source");
+  if (annotationBoard.hasPointerCapture(drag.pointerId)) {
+    annotationBoard.releasePointerCapture(drag.pointerId);
+  }
+}
+
+annotationBoard.addEventListener("pointerdown",event => {
+  if (event.button !== 0 || !event.isPrimary || arrowDraft || pieceDrag) return;
+  if (currentNode().result || chess.game_over() || isComputerTurn()) return;
+  const from = squareAtPointer(event);
+  const piece = from && chess.get(from);
+  if (!piece || piece.color !== chess.turn()) return;
+  pieceDrag = {pointerId:event.pointerId,from,node:currentNode(),
+    x:event.clientX,y:event.clientY,active:false,ghost:null,source:null};
+});
+
+window.addEventListener("pointermove",event => {
+  const drag = pieceDrag;
+  if (!drag || drag.pointerId !== event.pointerId) return;
+  if (drag.node !== currentNode() || isComputerTurn()) {
+    cancelPieceDrag();
+    return;
+  }
+  if (!drag.active) {
+    if (Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<5) return;
+    drag.active = true;
+    annotationBoard.setPointerCapture(event.pointerId);
+    clearBoardAnnotations();
+    selectedSquare = drag.from;
+    legalTargets = chess.moves({square:drag.from,verbose:true}).map(m=>m.to);
+    // Update markers in place to retain the current pointer gesture.
+    for (const sq of annotationBoard.querySelectorAll(".square")) {
+      sq.classList.toggle("selected",sq.dataset.square===drag.from);
+      sq.classList.toggle("legal",legalTargets.includes(sq.dataset.square));
+    }
+    drag.source = annotationBoard.querySelector('.square[data-square="'+drag.from+'"] .piece');
+    if (!drag.source) { cancelPieceDrag(); clearPieceSelection(); return; }
+    drag.ghost = drag.source.cloneNode(true);
+    drag.ghost.classList.add("piece-drag-ghost");
+    // Container query font units no longer refer to the board after reparenting.
+    drag.ghost.style.fontSize = getComputedStyle(drag.source).fontSize;
+    drag.ghost.setAttribute("aria-hidden","true");
+    document.body.appendChild(drag.ghost);
+    drag.source.classList.add("drag-source");
+  }
+  event.preventDefault();
+  drag.ghost.style.left = event.clientX + "px";
+  drag.ghost.style.top = event.clientY + "px";
+},{passive:false});
+
+window.addEventListener("pointerup",event => {
+  const drag = pieceDrag;
+  if (!drag || drag.pointerId !== event.pointerId || event.button !== 0) return;
+  const to = squareAtPointer(event);
+  const active = drag.active;
+  const legal = active && drag.node === currentNode() && !isComputerTurn() && legalTargets.includes(to);
+  cancelPieceDrag();
+  if (!active) return; // Ordinary clicks still use handleSquareClick.
+  // A captured drag's synthetic click targets the board; square handlers
+  // only accept clicks on squares. Prevent a duplicate move if retargeted.
+  suppressDragClick = true;
+  setTimeout(()=>{ suppressDragClick = false; },0);
+  if (legal) attemptMove(drag.from,to);
+  else clearPieceSelection();
+});
+
+let suppressDragClick = false;
+annotationBoard.addEventListener("click",event => {
+  if (!suppressDragClick) return;
+  suppressDragClick = false;
+  event.stopImmediatePropagation();
+},true);
+
+function cancelPointerDrag(event) {
+  if (pieceDrag?.pointerId !== event.pointerId) return;
+  const active = pieceDrag.active;
+  cancelPieceDrag();
+  if (active) clearPieceSelection();
+}
+window.addEventListener("pointercancel",cancelPointerDrag);
+annotationBoard.addEventListener("lostpointercapture",event => {
+  if (event.target === annotationBoard) cancelPointerDrag(event);
+});
+window.addEventListener("blur",()=>{
+  const active = pieceDrag?.active;
+  cancelPieceDrag();
+  if (active) clearPieceSelection();
+});
+document.addEventListener("click",event => {
+  if (event.composedPath().includes(annotationBoard) || document.querySelector("dialog[open]")) return;
+  clearPieceSelection();
+});
+
 function renderBoard() {
+  cancelPieceDrag();
   const boardEl = $("board");
   boardEl.innerHTML = "";
   const board = chess.board();
   if (annotationPosition !== currentNode()) {
     annotationPosition = currentNode();
     boardAnnotations.clear();
+    highlightedSquares.clear();
     arrowDraft = null;
   }
 
@@ -1309,6 +1448,9 @@ function commitMove(input,computer = false) {
   legalTargets = [];
   if (autoFlip) flipped = chess.turn()==="b";
   renderAll();
+  // Card View already reveals the active card when currentNode changes.
+  // Tree View needs an explicit center after the updated layout is rendered.
+  if (!cardViewEnabled) centerNode(currentId);
   saveState();
   startComputerTurn();
   return true;

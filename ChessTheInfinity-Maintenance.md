@@ -1,7 +1,7 @@
 # Chess the Infinity
-## Maintenance Document v1.6.5
+## Maintenance Document v1.6.6
 
-- **Document version:** 1.6.5
+- **Document version:** 1.6.6
 - **Current accepted local application:** 1.34.3
 - **Prior baseline:** 1.32.0, recoverable from commit `a4929e6`.
 - **Current implementation filename:** `index.html`
@@ -344,9 +344,18 @@ When the user declares the app complete to the desired scope:
 
 ---
 
+### Board interaction candidate — v1.35.0
+
+- Tree View centers the new current node after a successful player or computer move while preserving zoom. Card View retains its existing active-card reveal.
+- Left-click selection toggles on the same square; invalid destinations or clicks outside the board clear selection. Selecting another friendly piece remains supported.
+- Drag-and-drop uses pointer events and the existing legal destinations and promotion/move path. Invalid drops and canceled gestures restore the piece without changing the position.
+- Right-click toggles a transient square highlight; right-drag retains numbered arrows. Left-click on the board and position changes clear annotations. No changes to chess rules, tree schema or saved JSON.
+- Offline cache version advances to v1.35.0.
+- Prior isolated Chromium checks of the candidate passed selection, outside click, square highlights, arrows, invalid drop and legal drop. Full app runtime, camera tracking, engine moves, promotion, flipped boards, mobile, import/export and offline reload still require verification. The accepted baseline is unchanged.
+
 ## Current Status
 
-- **Maintenance document:** v1.6.4 (stored at the stable path `ChessTheInfinity-Maintenance.md`; older revisions remain in Git history, not as separate files).
+- **Maintenance document:** v1.6.6 (stored at the stable path `ChessTheInfinity-Maintenance.md`; older revisions remain in Git history, not as separate files).
 - **Current accepted local application:** v1.34.3 in `index.html`. The user reviewed the changes and reported they look good.
 - **Current source:** [index.html](./index.html).
 - **Historical user confirmation:** the user tested node flagging in v1.32.0 and reported that it worked pretty well.
