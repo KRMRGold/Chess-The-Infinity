@@ -1,5 +1,14 @@
 # Chess the Infinity
 
+Explore chess as a branching tree rather than a single game record. Return to earlier positions, play alternate moves, and compare different lines without losing the original path.
+
+**Status:** Browser application; current candidate and verification notes are linked below.
+
+**Core mechanics:** Branching game history, tree and card views, computer opponents, move annotations, PGN import and JSON export.
+
+**Development:** Human-directed interaction design and AI-assisted development using browser JavaScript, HTML, CSS, and bundled chess libraries.
+
+
 ![chess the infinity picture](./chessinfinity.png)
 
 ## Run and play offline
