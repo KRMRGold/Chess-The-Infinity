@@ -34,7 +34,7 @@ Open `index.html` in a browser with the rest of the project folder in place. The
 
 ## Current files
 
-- [index.html](./index.html) — current browser application (v1.35.0 candidate).
+- [index.html](./index.html) — current browser application (v1.35.1 candidate).
 - [pgn-import.js](./pgn-import.js) — replays PGN games into the branching tree.
 - [offline.js](./offline.js) — browser cache for the hosted app.
 - [vendor](./vendor) — chess.js 0.10.3, PGN Parser 1.4.19, and Lozza 11.0 with their license notices.
