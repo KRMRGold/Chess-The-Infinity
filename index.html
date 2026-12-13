@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.35.0</title>
+<title>Chess the Infinity v1.35.1</title>
 <script src="vendor/chess.js"></script>
 <script src="vendor/pgn-parser.js"></script>
 <script src="pgn-import.js"></script>
@@ -705,7 +705,7 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; backdrop-filter:blur(
     <button id="importBtn" title="Load a saved JSON tree">Import JSON</button>
     <button id="importPgnBtn" title="Load a PGN game or variation tree">Import PGN</button>
     <button id="newGameBtn" title="Start a new game">New Game</button>
-    <button id="appearanceBtn" class="appearance-button" title="Open global appearance settings">Appearance</button>
+    <button id="appearanceBtn" class="appearance-button" title="Open theme settings">Theme</button>
     <input class="file-input" type="file" id="importFile" accept=".json,application/json">
     <input class="file-input" type="file" id="importPgnFile" accept=".pgn,application/x-chess-pgn,text/plain">
   </div>
@@ -819,21 +819,20 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; backdrop-filter:blur(
 </dialog>
 
 <dialog class="appearance-dialog" id="appearanceSettingsDialog" aria-labelledby="appearanceSettingsTitle">
-  <div class="appearance-head"><h2 id="appearanceSettingsTitle">Appearance</h2><div class="header-spacer"></div><button id="closeAppearanceSettingsBtn">Close</button></div>
+  <div class="appearance-head"><h2 id="appearanceSettingsTitle">Theme</h2><div class="header-spacer"></div><button id="closeAppearanceSettingsBtn">Close</button></div>
   <div class="appearance-body appearance-simple-body">
     <div class="appearance-select-row appearance-simple-selects">
-      <label>Board theme<select id="boardThemeSelect"></select></label>
+      <label>Board<select id="boardThemeSelect"></select></label>
     </div>
-    <div class="appearance-note">Board themes change only the board palette. Piece colors and styles stay fixed: white pieces remain white, and black pieces remain dark. Last-move and check highlights are disabled.</div>
-    <section class="appearance-card live-appearance-preview"><h3>Preview</h3><div class="preview-board" id="appearanceBoardPreview" aria-label="Appearance preview">
+    <section class="appearance-card live-appearance-preview"><h3>Preview</h3><div class="preview-board" id="appearanceBoardPreview" aria-label="Theme preview">
 <div class="preview-square preview-light"><span class="preview-piece preview-white">♘</span><span class="preview-coord">a</span></div><div class="preview-square preview-dark"><span class="preview-piece preview-black">♟</span></div>
 <div class="preview-square preview-dark"><span class="preview-piece preview-white">♖</span></div><div class="preview-square preview-light preview-selected"><span class="preview-piece preview-black">♞</span></div>
 <div class="preview-square preview-light"><span class="preview-piece preview-white">♙</span></div><div class="preview-square preview-dark preview-legal"></div>
 <div class="preview-square preview-dark"><span class="preview-piece preview-black">♚</span></div><div class="preview-square preview-light"><span class="preview-piece preview-white">♕</span></div>
 </div></section>
-    <div class="appearance-status" id="appearanceValidationStatus" role="status" aria-live="polite">Choose a board theme to preview it.</div>
+    <div class="appearance-status" id="appearanceValidationStatus" role="status" aria-live="polite" hidden></div>
   </div>
-  <div class="appearance-foot"><span id="appearanceActiveLabel">Current appearance</span><div class="spacer"></div><button id="applyAppearanceBtn" class="appearance-button">Apply appearance</button></div>
+  <div class="appearance-foot"><div class="spacer"></div><button id="applyAppearanceBtn" class="appearance-button">Apply</button></div>
 </dialog>
 <script>
 (() => {
@@ -2703,7 +2702,7 @@ function applyAppearanceCss(a){
  r.setProperty("--check-square",c.check);r.setProperty("--coord-light",c.coordLight);r.setProperty("--coord-dark",c.coordDark);
  r.setProperty("--white-fill",c.whiteFill);r.setProperty("--white-outline",c.whiteOutline);r.setProperty("--black-fill",c.blackFill);r.setProperty("--black-outline",c.blackOutline);updateAppearanceBoardPreview(a);renderBoard();
 }
-function saveAppearanceStore(){try{localStorage.setItem(APPEARANCE_KEY,JSON.stringify(appearanceStore));$("saveStatus").textContent="Game and appearance saved";}catch(_){$("saveStatus").textContent="Appearance save unavailable";}}
+function saveAppearanceStore(){try{localStorage.setItem(APPEARANCE_KEY,JSON.stringify(appearanceStore));$("saveStatus").textContent="Theme saved";}catch(_){$("saveStatus").textContent="Theme save unavailable";}}
 function loadAppearanceStore(){
  try{const raw=localStorage.getItem(APPEARANCE_KEY);if(!raw)return;const d=JSON.parse(raw);if(!d||!d.current||!d.current.colors)return;
  const m=defaultAppearanceStore();m.current={...m.current,...d.current,colors:{...m.current.colors,...d.current.colors},pieceStyle:{w:"filled",b:"filled"},design:"classic",pieceSetId:"classic"};m.current.colors.whiteFill="#FFFFFF";m.current.colors.whiteOutline="#18202D";m.current.colors.blackFill="#202534";m.current.colors.blackOutline="#FFFFFF";
@@ -2713,7 +2712,7 @@ function loadAppearanceStore(){
  }catch(err){console.warn("Appearance settings couldn't be restored:",err);}
 }
 function rememberPreset(cat,id){const a=appearanceStore.recent[cat];appearanceStore.recent[cat]=[id,...a.filter(x=>x!==id)].slice(0,5);}
-function showAppearanceStatus(msg,valid){const e=$("appearanceValidationStatus");e.textContent=msg;e.className="appearance-status "+(valid?"ok":"error");}
+function showAppearanceStatus(msg,valid){const e=$("appearanceValidationStatus");e.textContent=valid?"":msg;e.hidden=valid;e.className="appearance-status "+(valid?"ok":"error");}
 function populatePresetSelect(id,items,selected,placeholder){
  const e=$(id);e.innerHTML="";if(placeholder){const o=document.createElement("option");o.value="";o.textContent=placeholder;e.appendChild(o);}
  items.forEach(x=>{const o=document.createElement("option");o.value=x.id;o.textContent=x.name+(x.custom?" · Custom":"");e.appendChild(o);});
@@ -2725,8 +2724,8 @@ function refreshAppearanceSelects(){
  for(const theme of BUILTIN_BOARD_THEMES){const key=[theme.colors.lightSquare,theme.colors.darkSquare,theme.colors.boardBorder,theme.colors.coordLight,theme.colors.coordDark].join("|");if(seen.has(key))continue;seen.add(key);uniqueThemes.push(theme);}
  populatePresetSelect("boardThemeSelect",uniqueThemes,appearanceDraft?.boardThemeId||appearanceStore.current.boardThemeId);
 }
-function syncAppearanceForm(){const a=appearanceDraft;for(const i of document.querySelectorAll("[data-color]"))i.value=a.colors[i.dataset.color];for(const i of document.querySelectorAll("[data-hex]"))i.value=a.colors[i.dataset.hex];$("appearanceActiveLabel").textContent="Current board: "+(a.boardThemeId||"Classic")+(a.isModified?" · Modified":"");}
-function previewAppearanceDraft(){appearancePreviewing=true;applyAppearanceCss(appearanceDraft);const v=validateAppearance(appearanceDraft);showAppearanceStatus(v.valid?"Theme preview ready. Select Apply appearance to keep these changes.":"Preview only. Cannot apply or save yet:\\n• "+v.errors.join("\\n• "),v.valid);$("applyAppearanceBtn").disabled=!v.valid;}
+function syncAppearanceForm(){const a=appearanceDraft;for(const i of document.querySelectorAll("[data-color]"))i.value=a.colors[i.dataset.color];for(const i of document.querySelectorAll("[data-hex]"))i.value=a.colors[i.dataset.hex];}
+function previewAppearanceDraft(){appearancePreviewing=true;applyAppearanceCss(appearanceDraft);const v=validateAppearance(appearanceDraft);showAppearanceStatus(v.valid?"":"Preview only. Cannot apply or save yet:\\n• "+v.errors.join("\\n• "),v.valid);$("applyAppearanceBtn").disabled=!v.valid;}
 function beginAppearanceEdit(){appearanceDraft=cloneJSON(appearanceStore.current);syncAppearanceForm();refreshAppearanceSelects();previewAppearanceDraft();}
 function closeAppearanceDialog(d){if(d.open)d.close();appearanceDraft=null;appearancePreviewing=false;applyAppearanceCss(appearanceStore.current);}
 function useBoardTheme(id){const p=allBoardThemes().find(x=>x.id===id);if(!p)return;appearanceDraft.colors={...appearanceDraft.colors,...cloneJSON(p.colors)};appearanceDraft.boardThemeId=p.id;appearanceDraft.combinedPresetId=null;appearanceDraft.isModified=true;refreshAppearanceSelects();syncAppearanceForm();previewAppearanceDraft();}
