@@ -53,3 +53,6 @@ The bundled copies come from the [chess.js 0.10.3 npm package](https://www.npmjs
 Keep one current file per living project document. Update documents in place and record their independent SemVer version inside the document; Git history preserves previous revisions. Do not create a new version-suffixed document file for routine edits.
 
 Application code follows a separate versioning process: preserve the last accepted baseline and keep implementation candidates recoverable. The maintenance document explains this distinction.
+
+
+# Chess the Infinity
