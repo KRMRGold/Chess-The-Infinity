@@ -3,7 +3,7 @@
 
 - **Document version:** 1.7.0
 - **Current accepted local application:** 1.34.3
-- **Current candidate application:** 1.37.0 in `index.html` (playable chessboard nodes in Tree View; not yet accepted or deployed)
+- **Current candidate application:** 1.37.1 in `index.html` (service-worker update fix; playable board nodes shipped in v1.37.0)
 - **Prior baseline:** 1.32.0, recoverable from commit `a4929e6`.
 - **Current implementation filename:** `index.html`
 - **Current source:** [index.html](./index.html)
@@ -415,7 +415,7 @@ When the user declares the app complete to the desired scope:
 
 - **Maintenance document:** v1.7.0 (stored at the stable path `ChessTheInfinity-Maintenance.md`; older revisions remain in Git history, not as separate files).
 - **Current accepted local application:** v1.34.3. The user reviewed the changes and reported they look good.
-- **Current candidate application:** v1.37.0 in [index.html](./index.html): playable chessboard nodes in Tree View (full board per node, click/tap and drag move entry through the shared commit pipeline; see section 9). v1.36.0 (Goal View + pinned position) was merged. v1.35.2 was merged, deployed to GitHub Pages, and passed real-browser acceptance; the kieramoon.com copy is intentionally older and unsynced.
+- **Current candidate application:** v1.37.1 in [index.html](./index.html): the offline service worker now calls skipWaiting and the page reloads once on controllerchange, after acceptance testing found the cache-first worker serving a stale version (and one mixed new-index/old-script bundle that silently broke Goal View/pin). v1.37.0 (playable chessboard nodes) and v1.36.0 (Goal View + pinned position) were merged and deployed; Goal/pin interactive acceptance passed on the deployed build. v1.35.2 was merged, deployed to GitHub Pages, and passed real-browser acceptance; the kieramoon.com copy is intentionally older and unsynced.
 - **Historical user confirmation:** the user tested node flagging in v1.32.0 and reported that it worked pretty well.
 - **Implemented flag controls:** Flag/Unflag Position, Previous Flag, Next Flag, and a direct-jump flag list. Navigation follows tree traversal order across all branches and wraps at either end.
 - **Implemented visual treatment:** flag icon and distinct gold highlight for flagged nodes in Tree View and Card View.

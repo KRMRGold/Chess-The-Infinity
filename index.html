@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.37.0</title>
+<title>Chess the Infinity v1.37.1</title>
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
 <script src="vendor/pgn-parser.js"></script>
@@ -3239,7 +3239,18 @@ requestAnimationFrame(() => {
 });
 
 if (window.isSecureContext && location.protocol !== "file:" && "serviceWorker" in navigator) {
-  navigator.serviceWorker.register("./offline.js").catch(error => {
+  // When a new worker takes over, reload once so the page and its scripts
+  // come from the same version instead of a stale/mixed cache bundle.
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloadingForUpdate = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadController || reloadingForUpdate) return;
+    reloadingForUpdate = true;
+    location.reload();
+  });
+  navigator.serviceWorker.register("./offline.js").then(registration => {
+    registration.update().catch(() => {});
+  }).catch(error => {
     console.warn("Offline hosting cache could not be prepared:",error);
   });
 }
