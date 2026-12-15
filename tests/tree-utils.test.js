@@ -3,6 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
+  computerControlsTurn,
   findExistingMoveChild,
   isForkNode,
   selectGoalNodes,
@@ -206,4 +207,16 @@ test("targetStep from an off-path branch joins at the divergence point", () => {
   assert.equal(progress.joinId, "n1");
   assert.equal(targetStep(nodes, "n3", "n4", 1), "n1", "toward target returns to divergence");
   assert.equal(targetStep(nodes, "n3", "n4", -1), "n1", "toward start walks to parent");
+});
+
+test("computerControlsTurn covers manual, single-computer, and both-sides modes", () => {
+  assert.equal(computerControlsTurn("", false, "w"), false, "manual play");
+  assert.equal(computerControlsTurn("w", false, "w"), true);
+  assert.equal(computerControlsTurn("w", false, "b"), false);
+  assert.equal(computerControlsTurn("b", false, "b"), true);
+  assert.equal(computerControlsTurn("both", false, "w"), true, "spectator: White");
+  assert.equal(computerControlsTurn("both", false, "b"), true, "spectator: Black");
+  // Pausing hands every mode back to the user until explicitly resumed.
+  assert.equal(computerControlsTurn("both", true, "w"), false, "paused spectator");
+  assert.equal(computerControlsTurn("w", true, "w"), false, "paused single-computer");
 });

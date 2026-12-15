@@ -38,6 +38,11 @@ test("runtime files, offline cache, and candidate version stay in sync", () => {
   assert.match(index, /function renderNodeBoard\(n\)/);
   assert.match(index, /function handleNodeSquareClick\(node, square\)/);
   assert.match(index, /attemptMove\(from, square\)/);
+  // Computer-vs-computer spectator mode reuses the engine pipeline.
+  assert.match(index, /<option value="both">Computer plays Both Sides<\/option>/);
+  assert.match(index, /id="enginePauseBtn"/);
+  assert.match(index, /computerControlsTurn\(computerColor,enginePaused,chess\.turn\(\)\)/);
+  assert.match(index, /MIN_BOTH_SIDES_MOVE_MS = 1500/);
 });
 
 test("inline application script and local JavaScript files parse", () => {

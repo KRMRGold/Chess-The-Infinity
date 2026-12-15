@@ -26,7 +26,7 @@ download and:
 Open `index.html` in a browser with the rest of the project folder in place. The chess rules, computer opponent, and PGN parser are bundled locally. On an HTTPS host, load the app once online so the browser can cache it for offline visits. If the browser clears site data, open the hosted app online again to rebuild the cache.
 
 - On narrow screens, the board sits above Tree View or Card View. Tap a piece to highlight it and see legal moves. A dot marks an empty destination, and a ring marks an occupied capture square.
-- Choose **Computer plays White** or **Computer plays Black** to assign the computer a color. A short thinking pause precedes each move, and the board highlights the two squares the computer used. Use **Manual play** to control both sides. **Suggest Move** draws a mint arrow to the recommended square. Jumping to another position pauses the computer so you can explore that line. Use **Resume Computer** when you’re ready.
+- Choose **Computer plays White** or **Computer plays Black** to assign the computer a color, or **Computer plays Both Sides** to watch the computer play itself from the current position, growing the tree as it goes. A short thinking pause precedes each move, and the board highlights the two squares the computer used. Use **Manual play** to control both sides. **Suggest Move** draws a mint arrow to the recommended square. **Pause Computer** stops the computer without a late move landing; jumping to another position also pauses it so you can explore that line. Use **Resume Computer** when you’re ready — or, while Both Sides play is paused, just play a move yourself to take over manually.
 - In **Card View**, the current line appears first, with alternate lines labeled by their fork below. Scroll each row independently or select a card to jump to that position.
 - Click or drag a piece to a legal destination. Click the selected piece again, an invalid square, or outside the board to cancel selection. Tree View follows each completed move at its current zoom; Card View retains its existing active-card tracking.
 - Keyboard: Tab to the board, use the arrow keys to move between squares, and press Enter or Space to select a piece or destination. Escape clears the selection.
@@ -35,7 +35,7 @@ Open `index.html` in a browser with the rest of the project folder in place. The
 
 ## Current files
 
-- [index.html](./index.html) — current browser application (v1.38.2 candidate).
+- [index.html](./index.html) — current browser application (v1.39.0 candidate).
 - [tree-utils.js](./tree-utils.js) — pure tree identity, import-normalization, and FEN-position helpers shared by the app and tests.
 - [pgn-import.js](./pgn-import.js) — replays PGN games into the branching tree.
 - [offline.js](./offline.js) — browser cache for the hosted app.
