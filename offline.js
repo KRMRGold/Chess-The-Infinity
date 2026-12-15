@@ -1,7 +1,7 @@
 "use strict";
 
 const cachePrefix = "chess-infinity-" + self.registration.scope + "-";
-const cacheName = cachePrefix + "v1.37.0";
+const cacheName = cachePrefix + "v1.37.1";
 const appUrl = new URL("index.html", self.registration.scope).href;
 const offlineFiles = [
   "index.html",
@@ -14,9 +14,12 @@ const offlineFiles = [
 const assetUrls = new Set(offlineFiles.map(file => new URL(file, self.registration.scope).href));
 
 self.addEventListener("install", event => {
+  // Activate immediately: without skipWaiting, a cache-first worker keeps
+  // serving the previous version until every tab closes, and pages can end
+  // up mixing a new index with old cached scripts.
   event.waitUntil(caches.open(cacheName).then(cache =>
     cache.addAll(offlineFiles.map(file => new Request(new URL(file, self.registration.scope), {cache:"reload"})))
-  ));
+  ).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", event => {

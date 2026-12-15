@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.37.0</title>
+<title>Chess the Infinity v1.37.1</title>
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
 <script src="vendor/pgn-parser.js"></script>
@@ -391,7 +391,7 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 @media(max-width:850px) { #flagList { max-width:145px; min-width:110px; font-size:12px; } }
 .node-card-top { display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:12px; font-weight:800; }
 .mini-board { container-type:inline-size; display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); aspect-ratio:1; width:100%; overflow:hidden; border-radius:5px; border:1px solid #0005; }
-.mini-square { display:flex; align-items:center; justify-content:center; aspect-ratio:1; min-width:0; font-family:"Segoe UI Symbol","Noto Sans Symbols 2","DejaVu Sans",sans-serif; font-size:clamp(10px,10.5cqw,17px); line-height:1; }
+.mini-square { display:flex; align-items:center; justify-content:center; aspect-ratio:1; min-width:0; font-family:"Segoe UI Symbol","Noto Sans Symbols 2","DejaVu Sans",sans-serif; font-size:clamp(10px,11.5cqw,24px); line-height:1; }
 .mini-square.light { background:var(--light-square); }
 .mini-square.dark { background:var(--dark-square); }
 .mini-square.move-from { background-image:linear-gradient(#e9b94966,#e9b94966); }
@@ -409,8 +409,8 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
   pointer-events:none;
 }
 .tree-node {
-  position:absolute; width:148px; min-height:196px;
-  transform:translate(-50%,-50%); padding:6px;
+  position:absolute; width:204px; min-height:252px;
+  transform:translate(-50%,-50%); padding:8px;
   border-radius:9px; border:1px solid #4a5269;
   background:#252a38; color:var(--text); text-align:center;
   display:flex; flex-direction:column; align-items:center;
@@ -418,9 +418,10 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
   box-shadow:0 3px 10px #0004; z-index:1;
   user-select:none; -webkit-user-select:none;
 }
-.tree-node .node-move { font-size:13px; font-weight:800; }
-.tree-node .node-turn { font-size:10px; color:var(--accent2); }
-.tree-node .node-meta { font-size:10px; color:var(--muted); }
+.tree-node .node-move { font-size:15px; font-weight:800; }
+.tree-node .node-board { width:184px; flex:0 0 auto; }
+.tree-node .node-turn { font-size:11.5px; color:var(--accent2); }
+.tree-node .node-meta { font-size:11.5px; color:var(--muted); }
 .node-status {
   display:inline-block; margin-top:2px; padding:1px 5px;
   border-radius:4px; font-size:9px; line-height:1.35;
@@ -536,7 +537,6 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
   .tree-toolbar { padding:6px 7px; gap:5px; }
   .tree-toolbar button { padding:7px 9px; min-height:36px; font-size:12px; }
   .tree-toolbar .tree-nav-button { padding:7px 10px; }
-  .tree-node { width:140px; }
   .direction-button { min-width:0; }
 }
 @media (max-height:650px) {
@@ -951,13 +951,15 @@ const PIECES = {
   b:{k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"}
 };
 const STORAGE_KEY = "chess-the-infinity-v1";
-const NODE_W = 148;
-const NODE_H = 214;
-const TOP_LEVEL_GAP = 246;
-const TOP_BRANCH_GAP = 178;
-const SIDE_LEVEL_GAP = 196;
-const SIDE_BRANCH_GAP = 246;
+const NODE_W = 204;
+const NODE_H = 268;
+const TOP_LEVEL_GAP = 306;
+const TOP_BRANCH_GAP = 240;
+const SIDE_LEVEL_GAP = 246;
+const SIDE_BRANCH_GAP = 304;
+const TREE_PAD = 16;
 const MIN_TREE_SCALE = .003;
+const MAX_TREE_SCALE = 4;
 const MIN_COMPUTER_MOVE_MS = 700;
 
 const DIRECTIONS = [
@@ -2223,7 +2225,7 @@ function setViewMode(mode) {
     // dimensions before centering the selected node.
     requestAnimationFrame(() => {
       if (viewMode !== "tree") return;
-      treeScale = Math.max(treeScale, 0.8);
+      treeScale = Math.max(treeScale, 1);
       centerNode(currentId);
     });
   }
@@ -2313,12 +2315,12 @@ function renderTree() {
   svg.innerHTML = "";
 
   const {layout,minX,maxX,minY,maxY} = computeTreeLayout();
-  const offsetX = 30-minX;
-  const offsetY = 30-minY;
+  const offsetX = TREE_PAD-minX;
+  const offsetY = TREE_PAD-minY;
 
   // These dimensions are the actual canvas bounds used by Fit Tree.
-  const width = Math.max(100,maxX-minX+60);
-  const height = Math.max(100,maxY-minY+60);
+  const width = Math.max(100,maxX-minX+TREE_PAD*2);
+  const height = Math.max(100,maxY-minY+TREE_PAD*2);
   canvas.style.width = width+"px";
   canvas.style.height = height+"px";
   svg.setAttribute("width",width);
@@ -2469,13 +2471,13 @@ function fitTree() {
   // Use the same bounds and dimensions as renderTree. The canvas already
   // includes the coordinate offset, so do not apply that offset again.
   const {minX,maxX,minY,maxY}=computeTreeLayout();
-  const contentW=Math.max(100,maxX-minX+60);
-  const contentH=Math.max(100,maxY-minY+60);
-  const margin=28;
+  const contentW=Math.max(100,maxX-minX+TREE_PAD*2);
+  const contentH=Math.max(100,maxY-minY+TREE_PAD*2);
+  const margin=14;
   const availableW=Math.max(1,vp.clientWidth-margin*2);
   const availableH=Math.max(1,vp.clientHeight-margin*2);
 
-  treeScale=Math.min(availableW/contentW,availableH/contentH,1.35);
+  treeScale=Math.min(availableW/contentW,availableH/contentH,2.2);
   treeScale=Math.max(MIN_TREE_SCALE,treeScale);
 
   // Center the actual rendered canvas, including negative-coordinate layouts.
@@ -2490,8 +2492,8 @@ function centerNode(id) {
   const p=layout[id];
   if (!p) return;
   const vp=$("treeViewport");
-  const offsetX=30-minX;
-  const offsetY=30-minY;
+  const offsetX=TREE_PAD-minX;
+  const offsetY=TREE_PAD-minY;
   treeX=vp.clientWidth/2-(p.x+offsetX)*treeScale;
   treeY=vp.clientHeight/2-(p.y+offsetY)*treeScale;
   treeHasFit=true;
@@ -2521,8 +2523,8 @@ function focusNodeContext(id) {
     if (nodes[childId]) focusIds.add(childId);
   });
 
-  const offsetX=30-minX;
-  const offsetY=30-minY;
+  const offsetX=TREE_PAD-minX;
+  const offsetY=TREE_PAD-minY;
   const points=[...focusIds].map(focusId => ({
     x:layout[focusId].x+offsetX,
     y:layout[focusId].y+offsetY
@@ -2533,11 +2535,11 @@ function focusNodeContext(id) {
   const bottom=Math.max(...points.map(p => p.y+NODE_H/2));
   const boxW=Math.max(1,right-left);
   const boxH=Math.max(1,bottom-top);
-  const margin=34;
+  const margin=18;
   const availableW=Math.max(1,vp.clientWidth-margin*2);
   const availableH=Math.max(1,vp.clientHeight-margin*2);
-  const targetScale=Math.min(1.15,availableW/boxW,availableH/boxH);
-  treeScale=Math.max(.3,targetScale);
+  const targetScale=Math.min(1.9,availableW/boxW,availableH/boxH);
+  treeScale=Math.max(MIN_TREE_SCALE,targetScale);
 
   const centerX=(left+right)/2;
   const centerY=(top+bottom)/2;
@@ -2547,7 +2549,7 @@ function focusNodeContext(id) {
   applyTreeTransform();
 }
 
-for (const [id, factor] of [["zoomOutBtn",1/1.3],["zoomInBtn",1.3]]) {
+for (const [id, factor] of [["zoomOutBtn",1/1.45],["zoomInBtn",1.45]]) {
   $(id).addEventListener("click",() => {
     const rect=$("treeViewport").getBoundingClientRect();
     zoomTree(factor,rect.left+rect.width/2,rect.top+rect.height/2);
@@ -2560,7 +2562,7 @@ function zoomTree(factor,cx,cy) {
   const px=cx==null ? vp.clientWidth/2 : cx-rect.left;
   const py=cy==null ? vp.clientHeight/2 : cy-rect.top;
   const oldScale=treeScale;
-  const nextScale=Math.max(MIN_TREE_SCALE,Math.min(2.5,oldScale*factor));
+  const nextScale=Math.max(MIN_TREE_SCALE,Math.min(MAX_TREE_SCALE,oldScale*factor));
   const worldX=(px-treeX)/oldScale;
   const worldY=(py-treeY)/oldScale;
   treeScale=nextScale;
@@ -2575,7 +2577,7 @@ $("treeViewport").addEventListener("wheel",e => {
   // gesture is reserved for zooming only while the map itself is visible.
   if ($("treeViewport").classList.contains("card-mode")) return;
   e.preventDefault();
-  zoomTree(e.deltaY<0 ? 1.12 : 1/1.12,e.clientX,e.clientY);
+  zoomTree(e.deltaY<0 ? 1.18 : 1/1.18,e.clientX,e.clientY);
 },{passive:false});
 
 $("treeViewport").addEventListener("pointerdown",e => {
@@ -3239,7 +3241,18 @@ requestAnimationFrame(() => {
 });
 
 if (window.isSecureContext && location.protocol !== "file:" && "serviceWorker" in navigator) {
-  navigator.serviceWorker.register("./offline.js").catch(error => {
+  // When a new worker takes over, reload once so the page and its scripts
+  // come from the same version instead of a stale/mixed cache bundle.
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloadingForUpdate = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadController || reloadingForUpdate) return;
+    reloadingForUpdate = true;
+    location.reload();
+  });
+  navigator.serviceWorker.register("./offline.js").then(registration => {
+    registration.update().catch(() => {});
+  }).catch(error => {
     console.warn("Offline hosting cache could not be prepared:",error);
   });
 }
