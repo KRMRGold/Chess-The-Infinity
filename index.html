@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.51.2</title>
+<title>Chess the Infinity v1.52.0</title>
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
 <script src="vendor/pgn-parser.js"></script>
@@ -855,10 +855,6 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; }
 
   <section class="panel" id="treePanel">
     <div class="tree-toolbar" aria-label="Tree navigation and view controls">
-      <div class="toolbar-group segmented" role="group" aria-label="View">
-        <button id="treeViewBtn" class="view-button active" title="Show the node map" aria-pressed="true">Tree Map</button>
-        <button id="goalViewBtn" class="view-button" title="Show only fork, flagged, and target positions" aria-pressed="false">Goal</button>
-      </div>
       <div class="toolbar-group" role="group" aria-label="Navigate">
         <button id="treeBackBtn" title="Go to the parent position">◀ Back</button>
         <button id="treeForwardBtn" title="Follow the main line">Forward ▶</button>
@@ -891,7 +887,6 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; }
     </div>
     <div class="premove-bar" id="premoveBar" aria-label="Premove queue"></div>
     <div class="tree-viewport" id="treeViewport">
-      <div class="card-view" id="goalView" hidden aria-label="Goal view: fork, flagged, and target positions"></div>
       <div class="tree-canvas" id="treeCanvas">
         <svg class="tree-svg" id="treeSvg"></svg>
         <div id="treeNodes"></div>
@@ -2267,117 +2262,6 @@ function cardMoveLabel(node) {
   return fullMove + (node.move.color === "b" ? "… " : ". ") + sanForNode(node);
 }
 
-function renderNodeCard(n, goalEntry = null, playable = false) {
-  // A div (like tree nodes) so playable mini-board squares and chips can
-  // live inside without nesting interactive elements in a <button>.
-  const el = document.createElement("div");
-  el.setAttribute("role","button");
-  el.tabIndex = 0;
-  const active = n.id === currentId;
-  const isTarget = n.id === targetId;
-  el.className = "node-card" + (active ? " active" : "") + (n.flagged ? " flagged" : "") + (isTarget ? " target" : "");
-  el.dataset.nodeId = n.id;
-  if (active) el.setAttribute("aria-current","true");
-
-  const top = document.createElement("span");
-  top.className = "node-card-top";
-  const label = cardMoveLabel(n);
-  top.textContent = label;
-  if (n.flagged) {
-    const flag = document.createElement("span");
-    flag.className = "node-flag";
-    flag.textContent = "⚑";
-    flag.setAttribute("aria-hidden","true");
-    top.appendChild(flag);
-  }
-
-  const posStatus = getPositionInfo(n.fen)?.status || "";
-  if (posStatus) {
-    const badge = document.createElement("span");
-    badge.className = "status-badge" + (posStatus === "STALEMATE" ? " stalemate" : posStatus === "DRAW" ? " draw" : "");
-    badge.textContent = posStatus;
-    top.appendChild(badge);
-  }
-  const foot = document.createElement("span");
-  foot.className = "node-card-foot";
-  const turn = n.fen.split(" ")[1] === "b" ? "Black to move" : "White to move";
-  if (playable && active) {
-    // Hero card footer: side to move + which color is at the bottom,
-    // matching the main-board pill. Cards face the side to move.
-    const black = n.fen.split(" ")[1] === "b";
-    foot.classList.add("hero-pill", black ? "black" : "white");
-    foot.textContent = (n.result ? "GAME ENDED" : black ? "BLACK TO MOVE" : "WHITE TO MOVE") +
-      " \u00b7 " + (black ? "BLACK AT BOTTOM" : "WHITE AT BOTTOM");
-  } else {
-    foot.textContent = active ? "Current position" : n.result ? "Game ended" : turn;
-  }
-  const boardEl = playable ? renderNodeBoard(n,true) : renderMiniBoard(n,true);
-  // Last-move arrow on every card; queued premove arrows (numbered) on
-  // the active card. Card boards face the side to move.
-  const layer = document.createElement("div");
-  layer.className = "card-arrow-layer";
-  layer.setAttribute("aria-hidden","true");
-  const cardFlipped = n.fen.split(" ")[1] === "b";
-  if (n.move) addBoardArrow(layer,n.move,"last-move-arrow",undefined,cardFlipped);
-  if (playable && active) {
-    premoveQueue.forEach((move,index) =>
-      addBoardArrow(layer,move,"premove-arrow",index+1,cardFlipped));
-  }
-  boardEl.appendChild(layer);
-  el.append(top,boardEl,foot);
-  if (goalEntry || isTarget) {
-    const badges = document.createElement("span");
-    badges.className = "node-badges";
-    const addBadge = (text,cls) => {
-      const badge=document.createElement("span");
-      badge.className="node-badge "+cls;
-      badge.textContent=text;
-      badges.appendChild(badge);
-    };
-    if (goalEntry?.fork) addBadge("Fork","fork");
-    if (goalEntry?.flagged) addBadge("⚑ Flagged","flagged-badge");
-    if (isTarget) addBadge("Target","target-badge");
-    if (active) addBadge("Current","current-badge");
-    el.appendChild(badges);
-  }
-  el.setAttribute("aria-label",label + ", position " + (n.ply+1) + ", " + moveLabel(n) + (n.result ? ", game ended" : ", " + turn) +
-    (n.flagged ? ", flagged" : "") + (isTarget ? ", target" : "") +
-    (goalEntry?.fork ? ", fork" : ""));
-  el.addEventListener("click",e => {
-    if (suppressNodeClick) { suppressNodeClick = false; return; }
-    const squareEl = playable ? e.target.closest?.(".node-square") : null;
-    if (squareEl && el.contains(squareEl)) {
-      handleNodeSquareClick(n, squareEl.dataset.square);
-    } else {
-      gotoNode(n.id);
-    }
-  });
-  el.addEventListener("keydown",e => {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      gotoNode(n.id);
-    }
-  });
-  if (playable) {
-    el.addEventListener("contextmenu",e => e.preventDefault());
-    el.addEventListener("pointerdown",e => {
-      const squareEl = e.target.closest?.(".node-square");
-      if (!squareEl) return;
-      if (e.button === 0) {
-        // Same drag machinery as tree node boards.
-        nodeDrag = {nodeId:n.id, from:squareEl.dataset.square,
-          x:e.clientX, y:e.clientY, active:false, squareEl};
-      } else if (e.button === 2) {
-        // Right-drag queues a premove instead of drawing an annotation.
-        e.preventDefault();
-        premoveDraft = {pointerId:e.pointerId,nodeId:n.id,
-          from:squareEl.dataset.square,to:squareEl.dataset.square};
-      }
-    });
-  }
-  return el;
-}
-
 // --- Replay -------------------------------------------------
 function nextTimelineNode(node) {
   const kids = (node.children || []).map(id => nodes[id]);
@@ -2546,6 +2430,7 @@ function jumpBranch(direction) {
 }
 
 // Premove queue bar + Replay/Branch button states (formerly in Cards).
+let renderingQueueBar = false;
 function renderQueueBar() {
   const timeline = timelineNodes();
   const activeIndex = timeline.findIndex(node => node.id === currentId);
@@ -2607,83 +2492,13 @@ function renderQueueBar() {
   });
   $("premoveBar").replaceChildren(...bar.childNodes);
   if ($("boardAnnotations")) renderBoardAnnotations();
+  if (!renderingQueueBar) { renderingQueueBar = true; renderTree(); renderingQueueBar = false; }
 }
 
-function renderGoalView() {
-  const view = $("goalView");
-  const focusedNodeId = view.contains(document.activeElement) ? document.activeElement.dataset.nodeId : null;
-  view.replaceChildren();
-
-  const entries = treeUtils.selectGoalNodes(nodes,rootId,targetId);
-  const head = document.createElement("div");
-  head.className = "card-row-head";
-  const labels = document.createElement("div");
-  const heading = document.createElement("h3");
-  heading.textContent = "Goal positions";
-  const detail = document.createElement("small");
-  detail.textContent = entries.length
-    ? entries.length + (entries.length===1 ? " fork, flagged, or target position" : " fork, flagged, or target positions")
-    : "Fork, flagged, and target positions";
-  labels.append(heading,detail);
-  head.appendChild(labels);
-  view.appendChild(head);
-
-  if (!entries.length) {
-    const empty = document.createElement("div");
-    empty.className = "goal-empty";
-    empty.textContent = "No goal positions yet. Branch from a position to create a fork, flag a position with ⚑ Flag Position, or set one as the target with Set Target, and it will show up here.";
-    view.appendChild(empty);
-    return;
-  }
-
-  const grid = document.createElement("div");
-  grid.className = "goal-grid";
-  for (const entry of entries) grid.appendChild(renderNodeCard(entry.node,entry));
-  view.appendChild(grid);
-
-  if (focusedNodeId) {
-    [...view.querySelectorAll(".node-card")].find(card => card.dataset.nodeId === focusedNodeId)?.focus({preventScroll:true});
-  }
-}
-
-function setViewMode(mode) {
-  if (mode !== "tree") {
-    if (replaying) stopReplay();
-    if (premoveRunning) pausePremoveQueue();
-  }
-  viewMode = mode;
-  try { localStorage.setItem("chess-the-infinity-view",mode); } catch {}
-  const nonTree = viewMode !== "tree";
-  $("treeViewport").classList.toggle("card-mode",nonTree);
-  $("goalView").hidden = viewMode !== "goal";
-  $("treeCanvas").hidden = nonTree;
-  for (const [id,m] of [["treeViewBtn","tree"],["goalViewBtn","goal"]]) {
-    $(id).classList.toggle("active",viewMode===m);
-    $(id).setAttribute("aria-pressed",String(viewMode===m));
-  }
-  $("zoomOutBtn").disabled = $("zoomInBtn").disabled = nonTree;
-  if (viewMode === "goal") {
-    $("treeViewport").scrollTop = 0;
-    renderGoalView();
-  } else {
-    const viewport = $("treeViewport");
-
-    // Card/Goal View use native scrolling on this same viewport. Reset that
-    // scroll offset before restoring the transformed tree canvas, or both
-    // offsets combine and make the tree appear to drift while zooming.
-    viewport.scrollTop = 0;
-    viewport.scrollLeft = 0;
-
-    renderTree();
-
-    // Wait until the tree canvas is visible and the viewport has its final
-    // dimensions before centering the selected node.
-    requestAnimationFrame(() => {
-      if (viewMode !== "tree") return;
-      treeScale = Math.max(treeScale, 1);
-      centerNode(currentId);
-    });
-  }
+function setViewMode() {
+  viewMode = "tree";
+  $("treeCanvas").hidden = false;
+  renderTree();
 }
 
 function renderNodeBoard(n, coords = false) {
@@ -2758,10 +2573,6 @@ function handleNodeSquareClick(node, square) {
 }
 
 function renderTree() {
-  if (viewMode === "goal") {
-    renderGoalView();
-    return;
-  }
   const canvas = $("treeCanvas");
   const nodesEl = $("treeNodes");
   const svg = $("treeSvg");
@@ -2851,13 +2662,15 @@ function renderTree() {
       move.appendChild(badge);
     }
     const boardEl = renderNodeBoard(n);
-    if (n.id === currentId && premoveQueue.length) {
+    {
       const layer = document.createElement("div");
       layer.className = "card-arrow-layer";
       layer.setAttribute("aria-hidden","true");
-      const flippedBoard = n.fen.split(" ")[1] === "b";
-      premoveQueue.forEach((move,index) =>
-        addBoardArrow(layer,move,"premove-arrow",index+1,flippedBoard));
+      if (n.id === currentId && premoveQueue.length) {
+        const flippedBoard = n.fen.split(" ")[1] === "b";
+        premoveQueue.forEach((move,index) =>
+          addBoardArrow(layer,move,"premove-arrow",index+1,flippedBoard));
+      }
       boardEl.appendChild(layer);
     }
     el.append(move,boardEl,turn,meta);
@@ -3229,11 +3042,9 @@ document.addEventListener("pointercancel",() => {
   if (wasActive) { nodeSelection = null; renderTree(); }
 });
 
-$("treeViewBtn").addEventListener("click",() => setViewMode("tree"));
 $("prevBranchBtn").addEventListener("click",() => jumpBranch(-1));
 $("nextBranchBtn").addEventListener("click",() => jumpBranch(1));
 $("replayBtn").addEventListener("click",toggleReplay);
-$("goalViewBtn").addEventListener("click",() => setViewMode("goal"));
 $("targetBtn").addEventListener("click",() => {
   pushUndoHistory();
   targetId = targetId === currentId ? null : currentId;
@@ -3994,10 +3805,7 @@ else {
 
 applyAppearanceCss(appearanceStore.current);
 refreshAppearanceSelects();
-try {
-  const savedView = localStorage.getItem("chess-the-infinity-view") === "goal" ? "goal" : "tree";
-  if (savedView === "card" || savedView === "goal") setViewMode(savedView);
-} catch {}
+try { localStorage.removeItem("chess-the-infinity-view"); } catch {}
 // Position on the current card synchronously (still suppressed/instant)
 // so the first paint already shows the final transform; only fall back
 // to rAF if the viewport has no size yet.
