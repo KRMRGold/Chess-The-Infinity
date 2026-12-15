@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.47.0</title>
+<title>Chess the Infinity v1.47.1</title>
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
 <script src="vendor/pgn-parser.js"></script>
@@ -272,8 +272,10 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
   background-size:22px 22px;
 }
 .tree-viewport.dragging { cursor:grabbing; }
-.tree-viewport.card-mode { overflow-x:hidden; overflow-y:scroll; overscroll-behavior-y:contain; cursor:default; touch-action:auto; background-image:none; user-select:auto; -webkit-user-select:auto; }
-.tree-viewport.card-mode #cardView, .tree-viewport.card-mode #goalView { display:flex; flex-direction:column; width:100%; min-height:100%; height:auto; overflow:visible; }
+.tree-viewport.card-mode { overflow:hidden; overscroll-behavior:none; scrollbar-width:none; cursor:default; touch-action:auto; background-image:none; user-select:auto; -webkit-user-select:auto; }
+.tree-viewport.card-mode #cardView, .tree-viewport.card-mode #goalView { display:flex; flex-direction:column; width:100%; height:100%; overflow:hidden; }
+.tree-viewport.card-mode #goalView { overflow-y:auto; scrollbar-width:none; }
+.tree-viewport.card-mode::-webkit-scrollbar, .tree-viewport.card-mode #goalView::-webkit-scrollbar { display:none; }
 .tree-viewport.card-mode #cardView[hidden], .tree-viewport.card-mode #goalView[hidden] { display:none; }
 .tree-viewport.card-mode .tree-canvas { width:128px; margin:2px auto; }
 .tree-viewport.card-mode .node-board { width:100%; margin:0; }
@@ -317,10 +319,10 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 .card-arrow { width:36px; height:36px; padding:0; font-size:21px; line-height:1; }
 .card-track {
   display:flex; gap:8px; min-width:0; overflow-x:auto; overflow-y:hidden;
-  /* Inline padding = half the track minus half the hero card, so the
-     first/last card can center and manual scrolling clamps exactly there. */
-  padding:8px max(6px,calc(50% - var(--card-hero-width)/2)) 8px;
-  scroll-snap-type:x proximity; scrollbar-width:thin;
+  /* Small end padding: first/last cards sit near the edges instead of
+     centering with a void beside them; mid-timeline cards still center.
+     No scroll-snap: it fought wheel scrolling by snapping back. */
+  padding:8px 24px; scrollbar-width:thin; cursor:grab;
 }
 .card-track { overscroll-behavior-x:none; align-items:flex-start; }
 .timeline-item { flex:0 0 var(--card-width); display:flex; flex-direction:column; gap:5px; min-width:0; transition:flex-basis .25s ease; }
@@ -334,7 +336,7 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
   flex:0 0 var(--card-width); min-width:0; padding:7px;
   border:1px solid var(--line); border-radius:9px;
   background:var(--panel2); color:var(--text); text-align:left;
-  display:flex; flex-direction:column; gap:4px; white-space:normal; scroll-snap-align:center;
+  display:flex; flex-direction:column; gap:4px; white-space:normal;
 }
 .node-card:hover { border-color:var(--accent); }
 .node-card.active { border-color:var(--accent2); box-shadow:inset 0 0 0 1px var(--accent2); }
@@ -2505,8 +2507,9 @@ function renderCardView(revealCurrent = false) {
 
   const track = document.createElement("div");
   track.className = "card-track";
-  track.addEventListener("wheel",e => {
-    const raw = e.deltaY || e.deltaX;
+  // Wheel anywhere over Cards scrolls the strip sideways.
+  view.addEventListener("wheel",e => {
+    const raw = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
     if (!raw) return;
     const delta = raw*(e.deltaMode===1 ? 16 : e.deltaMode===2 ? track.clientWidth : 1);
     const max = track.scrollWidth - track.clientWidth;
@@ -2514,6 +2517,28 @@ function renderCardView(revealCurrent = false) {
     e.preventDefault();
     track.scrollLeft = Math.max(0,Math.min(max,track.scrollLeft+delta));
   },{passive:false});
+  // Drag empty strip space to pan (not squares = moves, not buttons).
+  track.addEventListener("pointerdown",e => {
+    if (e.button!==0 || e.target.closest(".node-square,button,select,input,a")) return;
+    const startX = e.clientX, startScroll = track.scrollLeft;
+    let panned = false;
+    const move = ev => {
+      const dx = ev.clientX - startX;
+      if (Math.abs(dx) > 4) panned = true;
+      if (panned) track.scrollLeft = startScroll - dx;
+    };
+    const up = () => {
+      document.removeEventListener("pointermove",move);
+      document.removeEventListener("pointerup",up);
+      if (panned) {
+        const swallow = ev => { ev.preventDefault(); ev.stopPropagation(); };
+        document.addEventListener("click",swallow,{capture:true,once:true});
+        setTimeout(() => document.removeEventListener("click",swallow,{capture:true}),50);
+      }
+    };
+    document.addEventListener("pointermove",move);
+    document.addEventListener("pointerup",up);
+  });
 
   for (const node of timeline) {
     const item = document.createElement("div");
@@ -2553,13 +2578,16 @@ function renderCardView(revealCurrent = false) {
     replayBtn.disabled = timeline.length < 2;
     replayBtn.addEventListener("click",toggleReplay);
     controls.appendChild(replayBtn);
-    for (const [direction, glyph, label] of timeline.length > 1 ? [[-1,"\u25c0","left"],[1,"\u25b6","right"]] : []) {
+    for (const [direction, glyph, label] of [[-1,"\u25c0","Previous position"],[1,"\u25b6","Next position"]]) {
+      const target = timeline[activeIndex + direction];
       const button = document.createElement("button");
       button.type = "button";
       button.className = "card-arrow";
       button.textContent = glyph;
-      button.setAttribute("aria-label","Scroll timeline " + label);
-      button.addEventListener("click",() => track.scrollBy({left:direction*track.clientWidth*.8,behavior:"smooth"}));
+      button.title = label;
+      button.setAttribute("aria-label",label);
+      button.disabled = !target;
+      button.addEventListener("click",() => { if (target) gotoNode(target.id); });
       controls.appendChild(button);
     }
     head.appendChild(controls);
