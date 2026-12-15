@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.47.1</title>
+<title>Chess the Infinity v1.48.0</title>
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
 <script src="vendor/pgn-parser.js"></script>
@@ -308,10 +308,7 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
   min-width:0; padding:6px; border:1px solid var(--line); border-radius:12px;
   background:var(--panel);
 }
-.card-row.timeline-row {
-  border-color:color-mix(in srgb,var(--accent2) 42%,var(--line));
-  background:color-mix(in srgb,var(--accent2) 6%,var(--panel));
-}
+.card-row.timeline-row { border-color:transparent; background:transparent; padding:0; }
 .card-row-head { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 4px 4px; }
 .card-row-head h3 { margin:0; font-size:14px; overflow-wrap:anywhere; }
 .card-row-head small { display:block; color:var(--muted); font-size:11px; }
@@ -329,9 +326,16 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 .timeline-item.active-item { flex-basis:var(--card-hero-width); }
 @media (prefers-reduced-motion: reduce) { .timeline-item { transition:none; } }
 .timeline-item .node-card { flex:none; width:100%; }
-.branch-chips { display:flex; flex-wrap:wrap; gap:4px; }
-.branch-chip { padding:4px 8px; font-size:11px; font-weight:700; border-radius:999px; color:var(--muted); }
-.branch-chip:hover { color:var(--text); border-color:var(--accent); }
+.branch-minis { display:flex; flex-wrap:wrap; gap:6px; }
+.branch-mini { width:124px; padding:6px; display:flex; flex-direction:column; gap:4px; text-align:left;
+  border:1px solid var(--line); border-radius:9px; background:var(--panel2); color:var(--muted);
+  font-size:12px; font-weight:800; }
+.branch-mini:hover { color:var(--text); border-color:var(--accent); }
+.branch-mini .mini-board { width:100%; }
+.node-card-top { display:flex; align-items:center; gap:6px; min-width:0; }
+.mainline-badge { margin-left:auto; padding:2px 7px; border-radius:999px; font-size:10px; font-weight:900;
+  letter-spacing:.4px; background:#21413f; color:var(--accent2); border:1px solid var(--accent2); vertical-align:1px; }
+.card-branch-nav { min-height:36px; padding:0 10px; font-size:12px; font-weight:800; }
 .node-card {
   flex:0 0 var(--card-width); min-width:0; padding:7px;
   border:1px solid var(--line); border-radius:9px;
@@ -2373,12 +2377,18 @@ function clearPremoveQueue() {
   premoveUserColor = null;
   premoveDraft = null;
 }
-function queuePremove(node, from, to) {
+async function queuePremove(node, from, to) {
   if (from === to) return;
-  if (!premoveQueue.length) premoveUserColor = node.fen.split(" ")[1] || "w";
   let promotion = null;
   const piece = new Chess(node.fen).get(from);
-  if (piece?.type === "p" && (to[1] === "8" || to[1] === "1")) promotion = "q";
+  const lastRank = to[1] === "8" || to[1] === "1";
+  if (lastRank && (piece?.type === "p" || from[1] === "7" || from[1] === "2")) {
+    promotion = await showAppDialog({title:"Promote pawn",
+      message:"Choose a piece for the pawn on " + to + ".",
+      kind:"promotion",color:to[1] === "8" ? "w" : "b"});
+    if (!promotion) { renderCardView(); return; }
+  }
+  if (!premoveQueue.length) premoveUserColor = node.fen.split(" ")[1] || "w";
   premoveQueue.push({from,to,promotion,failed:false});
   renderCardView();
 }
@@ -2540,29 +2550,52 @@ function renderCardView(revealCurrent = false) {
     document.addEventListener("pointerup",up);
   });
 
+  // Main line = first move-child path from the root.
+  const mainlineIds = new Set();
+  for (let n = nodes[rootId]; n; ) {
+    mainlineIds.add(n.id);
+    n = (n.children || []).map(id => nodes[id]).find(child => child?.move);
+  }
+  detail.textContent += mainlineIds.has(currentId) ? " \u00b7 Main line" : " \u00b7 Branch";
   for (const node of timeline) {
     const item = document.createElement("div");
     item.className = "timeline-item" + (node.id === currentId ? " active-item" : "");
     item.dataset.nodeId = node.id;
-    item.appendChild(renderNodeCard(node,null,true));
+    const cardEl = renderNodeCard(node,null,true);
+    if (mainlineIds.has(node.id)) {
+      const badge = document.createElement("span");
+      badge.className = "mainline-badge";
+      badge.textContent = "MAIN LINE";
+      const topEl = cardEl.querySelector(".node-card-top");
+      if (topEl) {
+        const labelSpan = document.createElement("span");
+        labelSpan.textContent = topEl.firstChild?.textContent || "";
+        topEl.firstChild?.remove();
+        topEl.prepend(labelSpan);
+        topEl.appendChild(badge);
+      }
+    }
+    item.appendChild(cardEl);
     // Branch chips: other moves that were possible instead of this one.
     const parent = nodes[node.parentId];
     const siblings = parent ? (parent.children || []).map(id => nodes[id])
       .filter(child => child?.move && child.id !== node.id) : [];
     if (siblings.length) {
-      const chips = document.createElement("div");
-      chips.className = "branch-chips";
+      const minis = document.createElement("div");
+      minis.className = "branch-minis";
       for (const sibling of siblings) {
-        const chip = document.createElement("button");
-        chip.type = "button";
-        chip.className = "branch-chip";
-        chip.textContent = "also " + cardMoveLabel(sibling);
-        chip.title = "Switch the timeline to this branch";
-        chip.setAttribute("aria-label","Switch timeline to branch " + cardMoveLabel(sibling));
-        chip.addEventListener("click",() => gotoNode(sibling.id,{keepReplay:true}));
-        chips.appendChild(chip);
+        const mini = document.createElement("button");
+        mini.type = "button";
+        mini.className = "branch-mini";
+        mini.title = "Switch the timeline to this branch";
+        mini.setAttribute("aria-label","Switch timeline to branch " + cardMoveLabel(sibling));
+        const label = document.createElement("span");
+        label.textContent = "also " + cardMoveLabel(sibling);
+        mini.append(label,renderMiniBoard(sibling));
+        mini.addEventListener("click",() => gotoNode(sibling.id,{keepReplay:true}));
+        minis.appendChild(mini);
       }
-      item.appendChild(chips);
+      item.appendChild(minis);
     }
     track.appendChild(item);
   }
@@ -2577,6 +2610,24 @@ function renderCardView(revealCurrent = false) {
     replayBtn.title = "Play through this timeline";
     replayBtn.disabled = timeline.length < 2;
     replayBtn.addEventListener("click",toggleReplay);
+    const forkIndexes = timeline.map((node,index) =>
+      (node.children || []).map(id => nodes[id]).filter(child => child?.move).length > 1 ? index : -1)
+      .filter(index => index >= 0);
+    for (const [direction,label] of [[-1,"\u25c0 Branch"],[1,"Branch \u25b6"]]) {
+      const targetIndex = direction < 0
+        ? [...forkIndexes].reverse().find(index => index < activeIndex)
+        : forkIndexes.find(index => index > activeIndex);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "card-branch-nav";
+      button.textContent = label;
+      button.title = direction < 0 ? "Go to previous branch point" : "Go to next branch point";
+      button.disabled = targetIndex === undefined;
+      button.addEventListener("click",() => {
+        if (targetIndex !== undefined) gotoNode(timeline[targetIndex].id);
+      });
+      controls.appendChild(button);
+    }
     controls.appendChild(replayBtn);
     for (const [direction, glyph, label] of [[-1,"\u25c0","Previous position"],[1,"\u25b6","Next position"]]) {
       const target = timeline[activeIndex + direction];
@@ -2594,7 +2645,7 @@ function renderCardView(revealCurrent = false) {
   }
   const hint = document.createElement("div");
   hint.className = "card-hint";
-  hint.textContent = "Drag to move \u00b7 Right-drag to queue a premove (promotion = queen)";
+  hint.textContent = "Drag to move \u00b7 Right-drag to queue a premove";
   const bar = document.createElement("div");
   bar.className = "premove-bar";
   const modeSelect = document.createElement("select");
@@ -2632,7 +2683,7 @@ function renderCardView(revealCurrent = false) {
     chip.type = "button";
     chip.className = "premove-chip" + (move.failed ? " failed" : "");
     chip.textContent = (index+1) + ". " + move.from + "\u2192" + move.to +
-      (move.promotion ? "=Q" : "");
+      (move.promotion ? "=" + move.promotion.toUpperCase() : "");
     chip.title = move.failed ? "Illegal here \u2014 click to remove"
       : "Click to remove this premove";
     chip.disabled = premoveRunning;
@@ -2720,6 +2771,7 @@ function setViewMode(mode) {
     if (premoveRunning) pausePremoveQueue();
   }
   viewMode = mode;
+  try { localStorage.setItem("chess-the-infinity-view",mode); } catch {}
   const nonTree = viewMode !== "tree";
   $("treeViewport").classList.toggle("card-mode",nonTree);
   $("cardView").hidden = viewMode !== "card";
@@ -3899,7 +3951,8 @@ function refreshAppearanceSelects(){
 function syncAppearanceForm(){const a=appearanceDraft;for(const i of document.querySelectorAll("[data-color]"))i.value=a.colors[i.dataset.color];for(const i of document.querySelectorAll("[data-hex]"))i.value=a.colors[i.dataset.hex];}
 function previewAppearanceDraft(){appearancePreviewing=true;applyAppearanceCss(appearanceDraft);const v=validateAppearance(appearanceDraft);showAppearanceStatus(v.valid?"":"Preview only. Cannot apply or save yet:\\n• "+v.errors.join("\\n• "),v.valid);$("applyAppearanceBtn").disabled=!v.valid;}
 function beginAppearanceEdit(){appearanceDraft=cloneJSON(appearanceStore.current);syncAppearanceForm();refreshAppearanceSelects();previewAppearanceDraft();}
-function closeAppearanceDialog(d){if(d.open)d.close();appearanceDraft=null;appearancePreviewing=false;applyAppearanceCss(appearanceStore.current);}
+function closeAppearanceDialog(d){if(d.open)d.close();appearanceDraft=null;appearancePreviewing=false;applyAppearanceCss(appearanceStore.current);
+}
 function useBoardTheme(id){const p=allBoardThemes().find(x=>x.id===id);if(!p)return;appearanceDraft.colors={...appearanceDraft.colors,...cloneJSON(p.colors)};appearanceDraft.boardThemeId=p.id;appearanceDraft.combinedPresetId=null;appearanceDraft.isModified=true;refreshAppearanceSelects();syncAppearanceForm();previewAppearanceDraft();}
 function usePieceSet(id){const p=allPieceSets().find(x=>x.id===id);if(!p)return;appearanceDraft.design="classic";appearanceDraft.pieceStyle={w:"filled",b:"filled"};appearanceDraft.colors.whiteFill="#FFFFFF";appearanceDraft.colors.whiteOutline="#18202D";appearanceDraft.colors.blackFill="#202534";appearanceDraft.colors.blackOutline="#FFFFFF";appearanceDraft.pieceSetId=p.id;appearanceDraft.combinedPresetId=null;appearanceDraft.isModified=true;refreshAppearanceSelects();syncAppearanceForm();previewAppearanceDraft();}
 function useCombinedPreset(id){const p=allCombinedPresets().find(x=>x.id===id);if(!p)return;const a=cloneJSON(p.appearance);a.combinedPresetId=p.id;a.isModified=false;const v=validateAppearance(a);if(!v.valid){showAppearanceStatus("Preset rejected. Current appearance is unchanged. "+v.errors.join(" "),false);return;}appearanceDraft=a;syncAppearanceForm();refreshAppearanceSelects();previewAppearanceDraft();}
@@ -3977,10 +4030,14 @@ else {
 
 applyAppearanceCss(appearanceStore.current);
 refreshAppearanceSelects();
+try {
+  const savedView = localStorage.getItem("chess-the-infinity-view");
+  if (savedView === "card" || savedView === "goal") setViewMode(savedView);
+} catch {}
 // Position on the current card synchronously (still suppressed/instant)
 // so the first paint already shows the final transform; only fall back
 // to rAF if the viewport has no size yet.
-if ($("treeViewport").clientWidth && $("treeViewport").clientHeight) {
+if (viewMode === "tree" && $("treeViewport").clientWidth && $("treeViewport").clientHeight) {
   if (!treeHasFit) fitTree();
   focusNode(currentId);
   suppressZoomAnimation = false;
