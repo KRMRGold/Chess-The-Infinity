@@ -622,6 +622,9 @@ dialog.app-dialog[open], dialog.appearance-dialog[open] { animation:dialogPanelI
 .app-dialog-modes { display:flex; gap:5px; flex-wrap:wrap; margin-bottom:8px; }
 .app-dialog-modes button { flex:1; white-space:nowrap; }
 .app-dialog-textarea { width:100%; min-width:0; min-height:150px; resize:vertical; padding:10px 11px; border:1px solid var(--line); border-radius:8px; background:var(--panel2); color:var(--text); font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+.app-openings-list { display:flex; flex-direction:column; gap:8px; }
+.app-opening { display:flex; flex-direction:column; align-items:flex-start; gap:2px; text-align:left; padding:10px 12px; border-radius:10px; }
+.app-opening span { color:var(--muted); font-size:12px; font-weight:400; }
 .app-promotion-pieces { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
 .app-promotion-piece { min-width:0; min-height:92px; display:flex; align-items:center; justify-content:center; font-family:"Segoe UI Symbol","Noto Sans Symbols 2","DejaVu Sans",sans-serif; font-size:clamp(42px,9vw,64px); line-height:1; border-radius:10px; }
 .app-promotion-piece .piece { font-size:inherit; cursor:pointer; }
@@ -781,6 +784,7 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; }
     <button id="exportBtn" title="Download the complete tree as JSON">Export JSON</button>
     <button id="importPgnBtn" title="Load a PGN game or variation tree">Import PGN</button>
     <button id="exportPgnBtn" title="View, copy, or download the tree as PGN with variations">Export PGN</button>
+    <button id="openingsBtn" title="Load a known opening tree to explore">Openings</button>
     <button id="newGameBtn" title="Start a new game">New Game</button>
     <button id="appearanceBtn" class="appearance-button" title="Open theme settings">Theme</button>
     <input class="file-input" type="file" id="importFile" accept=".json,application/json">
@@ -968,6 +972,17 @@ function showAppDialog({title="Message",message="",kind="alert",defaultValue="",
     const labels={q:"Queen",r:"Rook",b:"Bishop",n:"Knight"};
     for(const key of ["q","r","b","n"]){const button=document.createElement("button");button.type="button";button.className="app-promotion-piece";button.setAttribute("aria-label","Promote to "+labels[key]);button.title=labels[key];const piece=document.createElement("span");piece.className="piece "+(color==="w"?"white":"black");piece.textContent=glyphs[key];button.appendChild(piece);button.addEventListener("click",()=>settle(key));row.appendChild(button);}
     body.appendChild(row);
+  } else if(kind==="openings"){
+    const list=document.createElement("div");list.className="app-openings-list";
+    choices.forEach((choice,index)=>{
+      const button=document.createElement("button");button.type="button";button.className="app-opening";
+      const name=document.createElement("strong");name.textContent=choice.name;
+      const desc=document.createElement("span");desc.textContent=choice.desc;
+      button.append(name,desc);
+      button.addEventListener("click",()=>settle(index));
+      list.appendChild(button);
+    });
+    body.appendChild(list);
   } else if(kind==="select"){
     const select=document.createElement("select");
     select.className="app-dialog-input";
@@ -1017,7 +1032,7 @@ function showAppDialog({title="Message",message="",kind="alert",defaultValue="",
   else if(kind==="text" || kind==="select"){addButton("Cancel",null);addButton("OK","submit","primary");}
   else if(kind==="pgn-import"){addButton("Cancel",null);addButton("Upload file",{type:"file"});addButton("Import pasted PGN","paste","primary");}
   else if(kind==="pgn-export"){addButton("Close",null);addButton("Copy","copy");addButton("Download","download","primary");}
-  else if(kind==="promotion")addButton("Cancel",null);
+  else if(kind==="promotion" || kind==="openings")addButton("Cancel",null);
   else addButton("OK",true,"primary");
   return new Promise(resolve=>{appDialogResolver=resolve;appDialogEl.showModal();});
 }
@@ -3695,6 +3710,7 @@ $("importFile").addEventListener("change",async e => {
   }
 });
 
+$("openingsBtn").addEventListener("click",chooseOpening);
 $("importPgnBtn").addEventListener("click",async () => {
   const choice = await showAppDialog({
     title:"Import PGN",
@@ -3712,6 +3728,69 @@ $("importPgnFile").addEventListener("change", async event => {
   if (!file) return;
   await importPgnText(await file.text());
 });
+
+
+// Built-in opening trees: known variations you can load and play through.
+// Each is a branching PGN imported through the normal pipeline (undoable).
+const OPENING_PRESETS = [
+  {name:"Sicilian Najdorf",desc:"Branches after 5.Nc3 a6: English Attack, Bg5, Be2, f3, h3, g3, Bc4",
+   pgn:`[Event "Sicilian Najdorf"]
+[White "Najdorf branches"]
+[Black "5...a6"]
+[Result "*"]
+
+1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6
+6. Be3 (6. Bg5 e6 7. f4 Qb6 8. Qd2 Qxb2 9. Rb1 Qa3)
+(6. Be2 e5 7. Nb3 Be7 8. O-O O-O 9. Be3 Be6)
+(6. f3 e5 7. Nb3 Be6 8. Be3 Be7 9. Qd2 O-O)
+(6. h3 e5 7. Nde2 h5 8. g3 Be7 9. Bg2 b5)
+(6. g3 e5 7. Nde2 Be7 8. Bg2 O-O 9. O-O b5)
+(6. Bc4 e6 7. Bb3 b5 8. O-O Be7 9. Qf3 Qc7)
+6... e5 7. Nb3 Be6 8. f3 Be7 9. Qd2 O-O 10. O-O-O *`},
+  {name:"Italian Game",desc:"Giuoco Piano and Evans Gambit branches after 3.Bc4",
+   pgn:`[Event "Italian Game"]
+[White "Italian branches"]
+[Black "3...Bc5"]
+[Result "*"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 (3... Nf6 4. d3 Bc5 5. c3 O-O 6. Bb3 d6)
+4. c3 (4. b4 Bxb4 5. c3 Ba5 6. d4 exd4 7. O-O d6)
+4... Nf6 5. d3 a6 6. Bb3 Ba7 7. O-O O-O *`},
+  {name:"London System",desc:"Solid setup vs ...d5, ...Nf6 and ...c5 tries",
+   pgn:`[Event "London System"]
+[White "London branches"]
+[Black "vs ...d5"]
+[Result "*"]
+
+1. d4 d5 2. Bf4 Nf6 (2... Bf5 3. c4 e6 4. Nc3 Nf6 5. Qb3 Qc8)
+(2... c5 3. e3 Nc6 4. c3 Nf6 5. Nd2 e6)
+3. e3 e6 4. Nf3 c5 5. c3 Nc6 6. Nbd2 Bd6 7. Bg3 O-O *`},
+  {name:"Caro-Kann",desc:"Classical, Advance and Exchange branches",
+   pgn:`[Event "Caro-Kann"]
+[White "Caro-Kann branches"]
+[Black "1...c6"]
+[Result "*"]
+
+1. e4 c6 2. d4 d5 3. Nc3 (3. e5 Bf5 4. Nf3 e6 5. Be2 Nd7 6. O-O Ne7)
+(3. exd5 cxd5 4. Bd3 Nc6 5. c3 Nf6 6. Bf4 Bg4)
+3... dxe4 4. Nxe4 Bf5 5. Ng3 Bg6 6. h4 h6 7. Nf3 Nd7 *`},
+  {name:"Queen's Gambit",desc:"Declined main line, Slav and Accepted branches",
+   pgn:`[Event "Queen's Gambit"]
+[White "QG branches"]
+[Black "2...e6 / c6 / dxc4"]
+[Result "*"]
+
+1. d4 d5 2. c4 e6 (2... c6 3. Nf3 Nf6 4. Nc3 dxc4 5. a4 Bf5 6. e3 e6)
+(2... dxc4 3. Nf3 Nf6 4. e3 e6 5. Bxc4 c5 6. O-O a6)
+3. Nc3 Nf6 4. Bg5 Be7 5. e3 O-O 6. Nf3 h6 7. Bh4 b6 *`}
+];
+async function chooseOpening() {
+  const index = await showAppDialog({title:"Openings",
+    message:"Load a known opening tree and play through its branches. Your current tree is replaced (Undo brings it back).",
+    kind:"openings",choices:OPENING_PRESETS});
+  if (index === null || index === undefined) return;
+  await importPgnText(OPENING_PRESETS[index].pgn);
+}
 
 async function importPgnText(text) {
   try {
