@@ -4,8 +4,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.52.5</title>
-<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<title>Chess the Infinity v1.53.0</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20rx%3D%2222%22%20fill%3D%22%23262a3a%22%2F%3E%3Cpath%20d%3D%22M18%2052c0-12%2014-16%2021-6l22%2013c7%2010%2021%206%2021-7s-14-16-21-6L39%2059c-7%2010-21%206-21-7z%22%20fill%3D%22none%22%20stroke%3D%22%23a594ff%22%20stroke-width%3D%227%22%2F%3E%3Cg%20fill%3D%22%2310121a%22%20stroke%3D%22%23a594ff%22%20stroke-width%3D%222%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2221%22%20r%3D%229.5%22%2F%3E%3Cpath%20d%3D%22M40%2033.5Q50%2030%2060%2033.5L61.5%2039Q50%2035.5%2038.5%2039Z%22%2F%3E%3Cpath%20d%3D%22M42%2039Q43.5%2052%2038%2062L62%2062Q56.5%2052%2058%2039Q50%2036.5%2042%2039Z%22%2F%3E%3Cpath%20d%3D%22M35%2062L65%2062L67%2069Q50%2072.5%2033%2069Z%22%2F%3E%3Cpath%20d%3D%22M31%2071.5Q50%2075%2069%2071.5L70.5%2079Q50%2083%2029.5%2079Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
 <script src="vendor/pgn-parser.js"></script>
@@ -436,6 +436,7 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 .tree-node .node-move { display:flex; align-items:center; justify-content:center; gap:8px; font-size:15px; font-weight:800; }
 .tree-node .mainline-badge { position:absolute; top:6px; right:6px; margin:0; }
 .tree-node .node-board { width:184px; flex:0 0 auto; }
+.node-board-placeholder { width:184px; height:184px; flex:0 0 auto; border-radius:8px; background:repeating-conic-gradient(#3a4055 0% 25%, #2a2f42 0% 50%) 0 0/46px 46px; opacity:.55; }
 .tree-node .node-turn { font-size:11.5px; color:var(--accent2); }
 .tree-node .node-meta { font-size:11.5px; color:var(--muted); }
 .node-status {
@@ -779,7 +780,7 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; }
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><img class="brand-icon" src="./favicon.svg" alt="">Chess <span>the Infinity</span></div>
+  <div class="brand"><img class="brand-icon" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20rx%3D%2222%22%20fill%3D%22%23262a3a%22%2F%3E%3Cpath%20d%3D%22M18%2052c0-12%2014-16%2021-6l22%2013c7%2010%2021%206%2021-7s-14-16-21-6L39%2059c-7%2010-21%206-21-7z%22%20fill%3D%22none%22%20stroke%3D%22%23a594ff%22%20stroke-width%3D%227%22%2F%3E%3Cg%20fill%3D%22%2310121a%22%20stroke%3D%22%23a594ff%22%20stroke-width%3D%222%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2221%22%20r%3D%229.5%22%2F%3E%3Cpath%20d%3D%22M40%2033.5Q50%2030%2060%2033.5L61.5%2039Q50%2035.5%2038.5%2039Z%22%2F%3E%3Cpath%20d%3D%22M42%2039Q43.5%2052%2038%2062L62%2062Q56.5%2052%2058%2039Q50%2036.5%2042%2039Z%22%2F%3E%3Cpath%20d%3D%22M35%2062L65%2062L67%2069Q50%2072.5%2033%2069Z%22%2F%3E%3Cpath%20d%3D%22M31%2071.5Q50%2075%2069%2071.5L70.5%2079Q50%2083%2029.5%2079Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" alt="">Chess <span>the Infinity</span></div>
   <div class="top-spacer"></div>
   <div class="status-pill" id="saveStatus">Ready</div>
   <div class="top-actions">
@@ -2583,6 +2584,51 @@ function handleNodeSquareClick(node, square) {
   renderTree();
 }
 
+// Viewport virtualization: in large trees, node boards (64 squares each)
+// are built only when near the viewport; off-screen nodes keep a same-size
+// checker placeholder so layout, connectors, and Fit are unchanged.
+const VIRTUALIZE_NODE_THRESHOLD = 150;
+let boardObserver = null;
+const pendingBoards = new Map();
+function buildNodeBoard(n) {
+  const boardEl = renderNodeBoard(n);
+  const layer = document.createElement("div");
+  layer.className = "card-arrow-layer";
+  layer.setAttribute("aria-hidden","true");
+  if (n.move) {
+    addBoardArrow(layer,n.move,"last-move-arrow",undefined,
+      n.fen.split(" ")[1] === "b");
+  }
+  if (n.id === currentId && premoveQueue.length) {
+    const flippedBoard = n.fen.split(" ")[1] === "b";
+    premoveQueue.forEach((move,index) =>
+      addBoardArrow(layer,move,"premove-arrow",index+1,flippedBoard));
+  }
+  boardEl.appendChild(layer);
+  return boardEl;
+}
+function observePendingBoards() {
+  if (boardObserver) boardObserver.disconnect();
+  boardObserver = null;
+  if (!pendingBoards.size || typeof IntersectionObserver === "undefined") {
+    pendingBoards.forEach((entry,placeholder) =>
+      placeholder.replaceWith(buildNodeBoard(entry)));
+    pendingBoards.clear();
+    return;
+  }
+  boardObserver = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const n = pendingBoards.get(entry.target);
+      if (!n) continue;
+      pendingBoards.delete(entry.target);
+      boardObserver.unobserve(entry.target);
+      entry.target.replaceWith(buildNodeBoard(n));
+    }
+  }, {root:$("treeViewport"), rootMargin:"500px"});
+  pendingBoards.forEach((n,placeholder) => boardObserver.observe(placeholder));
+}
+
 function renderTree() {
   const canvas = $("treeCanvas");
   const nodesEl = $("treeNodes");
@@ -2610,6 +2656,8 @@ function renderTree() {
   svg.setAttribute("viewBox",`0 0 ${width} ${height}`);
 
   const activePath = new Set(pathTo(currentId));
+  const virtualize = Object.keys(nodes).length > VIRTUALIZE_NODE_THRESHOLD;
+  pendingBoards.clear();
   Object.values(nodes).forEach(n => {
     if (!n.parentId || !nodes[n.parentId]) return;
     const p = layout[n.parentId];
@@ -2684,21 +2732,14 @@ function renderTree() {
       badge.textContent="MAIN LINE";
       move.appendChild(badge);
     }
-    const boardEl = renderNodeBoard(n);
-    {
-      const layer = document.createElement("div");
-      layer.className = "card-arrow-layer";
-      layer.setAttribute("aria-hidden","true");
-      if (n.move) {
-        addBoardArrow(layer,n.move,"last-move-arrow",undefined,
-          n.fen.split(" ")[1] === "b");
-      }
-      if (n.id === currentId && premoveQueue.length) {
-        const flippedBoard = n.fen.split(" ")[1] === "b";
-        premoveQueue.forEach((move,index) =>
-          addBoardArrow(layer,move,"premove-arrow",index+1,flippedBoard));
-      }
-      boardEl.appendChild(layer);
+    let boardEl;
+    if (virtualize && n.id !== currentId) {
+      boardEl = document.createElement("div");
+      boardEl.className = "node-board-placeholder";
+      boardEl.dataset.nodeId = n.id;
+      pendingBoards.set(boardEl, n);
+    } else {
+      boardEl = buildNodeBoard(n);
     }
     el.append(move,boardEl,turn,meta);
     if (n.flagged) { const flag=document.createElement("span"); flag.className="node-flag"; flag.textContent="⚑ FLAGGED"; el.appendChild(flag); }
@@ -2775,6 +2816,7 @@ function renderTree() {
 
   applyTreeTransform();
   if (!treeHasFit) fitTree();
+  observePendingBoards();
   updateDirectionButton();
 }
 
