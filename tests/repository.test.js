@@ -1,0 +1,65 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const { normalizePlyRelationships, safeNextId } = require("../tree-utils.js");
+
+const root = path.join(__dirname, "..");
+const read = (name) => fs.readFileSync(path.join(root, name), "utf8");
+
+test("runtime files, offline cache, and candidate version stay in sync", () => {
+  const index = read("index.html");
+  const offline = read("offline.js");
+  const readme = read("README.md");
+
+  const titleVersion = /<title>Chess the Infinity v([0-9]+\.[0-9]+\.[0-9]+)<\/title>/
+    .exec(index)?.[1];
+  assert.ok(titleVersion, "index title carries a SemVer version");
+  assert.match(index, /<script src="tree-utils\.js"><\/script>/);
+  assert.match(offline, new RegExp(`"v${titleVersion.replaceAll(".", "\\.")}"`));
+  assert.match(offline, /"tree-utils\.js"/, "offline cache includes tree-utils.js");
+  assert.match(readme, new RegExp(`v${titleVersion.replaceAll(".", "\\.")} candidate`));
+  assert.match(readme, /\[tree-utils\.js\]\(\.\/tree-utils\.js\)/);
+});
+
+test("inline application script and local JavaScript files parse", () => {
+  const index = read("index.html");
+  const inlineScripts = [...index.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+    .map((match) => match[1]);
+  assert.ok(inlineScripts.length > 0, "expected an inline application script");
+  for (const source of inlineScripts) {
+    assert.doesNotThrow(() => new vm.Script(source));
+  }
+
+  for (const file of ["tree-utils.js", "pgn-import.js", "offline.js"]) {
+    assert.doesNotThrow(() => new vm.Script(read(file), { filename: file }), file);
+  }
+});
+
+test("committed JSON fixture remains import-shaped and collision-safe", () => {
+  const fixture = JSON.parse(read("testgameV03.json"));
+  assert.equal(fixture.format, "ChessTheInfinity");
+  assert.ok(Array.isArray(fixture.nodes));
+  assert.ok(fixture.nodes.length > 1);
+
+  const nodes = Object.fromEntries(fixture.nodes.map((node) => [node.id, { ...node }]));
+  assert.equal(Object.keys(nodes).length, fixture.nodes.length, "node IDs are unique");
+  assert.ok(nodes[fixture.rootId]);
+  assert.ok(nodes[fixture.currentId]);
+  assert.equal(safeNextId(nodes, fixture.nextId), fixture.nextId);
+  assert.equal(safeNextId(nodes, 2), fixture.nextId,
+    "a damaged fixture counter would be repaired to the same safe value");
+
+  const before = Object.fromEntries(
+    Object.entries(nodes).map(([id, node]) => [id, node.ply])
+  );
+  normalizePlyRelationships(nodes, fixture.rootId);
+  assert.deepEqual(
+    Object.fromEntries(Object.entries(nodes).map(([id, node]) => [id, node.ply])),
+    before,
+    "fixture ply values already match tree shape"
+  );
+});

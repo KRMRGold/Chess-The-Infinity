@@ -4,8 +4,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.35.1</title>
+<title>Chess the Infinity v1.35.2</title>
 <script src="vendor/chess.js"></script>
+<script src="tree-utils.js"></script>
 <script src="vendor/pgn-parser.js"></script>
 <script src="pgn-import.js"></script>
 <script src="vendor/lozza.js"></script>
@@ -112,6 +113,13 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 }
 .square.light { background:var(--light-square); }
 .square.dark { background:var(--dark-square); }
+.square:focus { outline:none; }
+.square:focus-visible {
+  z-index:5;
+  outline:3px solid var(--accent2);
+  outline-offset:-3px;
+  box-shadow:inset 0 0 0 2px #10131c;
+}
 .square.selected::after,.square.last::before {
   content:""; position:absolute; inset:0; pointer-events:none;
 }
@@ -724,7 +732,7 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; backdrop-filter:blur(
       </span>
     </div>
     <div class="board-area" id="boardArea">
-      <div class="board" id="board" aria-label="Chessboard"></div>
+      <div class="board" id="board" role="group" aria-label="Chessboard. Tab to a square, use arrow keys to move between squares, and press Enter or Space to select a piece or destination."></div>
     </div>
     <div class="panel-header board-controls-header">
       <div>
@@ -895,15 +903,16 @@ async function appAlert(message,title="Notice"){await showAppDialog({title,messa
 async function appConfirm(message,title="Confirm action"){return(await showAppDialog({title,message:String(message),kind:"confirm"}))===true;}
 async function appPrompt(message,defaultValue="",title="Enter a value"){const result=await showAppDialog({title,message:String(message),kind:"text",defaultValue:String(defaultValue??"")});return result===null?null:String(result);}
 
-if (typeof window.Chess !== "function") {
+if (typeof window.Chess !== "function" || !window.ChessTreeUtils) {
   const status = $("saveStatus");
   if (status) status.textContent = "Chess library unavailable";
   const board = $("board");
-  if (board) board.innerHTML = '<div style="grid-column:1/-1;align-self:center;padding:24px;text-align:center;color:#edf0fa">The chess rules library could not load. Keep the vendor folder next to index.html, then reopen this file.</div>';
-  console.error("Chess the Infinity could not start: vendor/chess.js failed to load.");
+  if (board) board.innerHTML = '<div style="grid-column:1/-1;align-self:center;padding:24px;text-align:center;color:#edf0fa">A required local script could not load. Keep tree-utils.js and the vendor folder next to index.html, then reopen this file.</div>';
+  console.error("Chess the Infinity could not start: vendor/chess.js or tree-utils.js failed to load.");
   return;
 }
 const chess = new Chess();
+const treeUtils = window.ChessTreeUtils;
 
 const PIECES = {
   w:{k:"♔",q:"♕",r:"♖",b:"♗",n:"♘",p:"♙"},
@@ -953,6 +962,65 @@ const highlightedSquares = new Set();
 let annotationPosition = null;
 let arrowDraft = null;
 let pieceDrag = null;
+let boardFocusSquare = "e2";
+let boardKeyboardFocus = false;
+
+// Cache only FEN-derived position data (never themed/oriented DOM), so theme
+// and board-flip changes cannot make an entry stale. The small LRU-style cap
+// bounds memory for very large imported trees.
+const POSITION_INFO_CACHE_LIMIT = 2000;
+const positionInfoCache = new Map();
+
+function getPositionInfo(fen) {
+  const cached = positionInfoCache.get(fen);
+  if (cached) {
+    // Refresh recency without changing the cached value.
+    positionInfoCache.delete(fen);
+    positionInfoCache.set(fen,cached);
+    return cached;
+  }
+
+  const parsed = treeUtils.parseFenPosition(fen);
+  let info = parsed ? {
+    board:parsed.board,
+    turn:parsed.turn,
+    status:"",
+    statusClass:""
+  } : null;
+
+  try {
+    const position = new Chess(fen);
+    if (!info) info = {board:position.board(),turn:position.turn(),status:"",statusClass:""};
+    if (position.in_checkmate()) {
+      info.status = "CHECKMATE";
+      info.statusClass = "check";
+    } else if (position.in_stalemate()) {
+      info.status = "STALEMATE";
+      info.statusClass = "stalemate";
+    } else if (position.in_draw()) {
+      info.status = "DRAW";
+      info.statusClass = "draw";
+    } else if (position.in_check()) {
+      info.status = "CHECK";
+      info.statusClass = "check";
+    }
+  } catch (_) {
+    // Keep parsed mini-board data if available; invalid FENs render as before.
+  }
+
+  if (info) {
+    positionInfoCache.set(fen,info);
+    if (positionInfoCache.size > POSITION_INFO_CACHE_LIMIT) {
+      positionInfoCache.delete(positionInfoCache.keys().next().value);
+    }
+  }
+  return info;
+}
+
+function allocateNodeId() {
+  nextId = treeUtils.safeNextId(nodes,nextId);
+  return "n" + nextId++;
+}
 
 function makeNode(id,parentId,move,fen,ply) {
   return {
@@ -1104,6 +1172,7 @@ function clearPieceSelection() {
 }
 
 function handleSquareClick(square) {
+  boardFocusSquare = square;
   clearBoardAnnotations();
   if (currentNode().result || chess.game_over() || isComputerTurn()) return;
   if (selectedSquare === square) {
@@ -1175,6 +1244,64 @@ function renderBoardAnnotations() {
 }
 
 const annotationBoard = $("board");
+
+function focusBoardSquare(square) {
+  boardFocusSquare = square;
+  annotationBoard.querySelector('.square[data-square="'+square+'"]')
+    ?.focus({preventScroll:true});
+}
+
+document.addEventListener("keydown",event => {
+  if (event.key === "Tab") boardKeyboardFocus = true;
+},true);
+document.addEventListener("pointerdown",() => {
+  boardKeyboardFocus = false;
+},true);
+
+annotationBoard.addEventListener("focusin",event => {
+  const square = event.target.closest?.(".square")?.dataset.square;
+  if (square) boardFocusSquare = square;
+});
+
+annotationBoard.addEventListener("keydown",event => {
+  const squareEl = event.target.closest?.(".square");
+  if (!squareEl || !annotationBoard.contains(squareEl)) return;
+  const square = squareEl.dataset.square;
+  boardKeyboardFocus = true;
+
+  if (event.key === "Enter" || event.key === " " || event.key === "Spacebar") {
+    event.preventDefault();
+    handleSquareClick(square);
+    return;
+  }
+  if (event.key === "Escape") {
+    event.preventDefault();
+    clearBoardAnnotations();
+    clearPieceSelection();
+    focusBoardSquare(square);
+    return;
+  }
+
+  const file = square.charCodeAt(0) - 97;
+  const rank = Number(square[1]) - 1;
+  let nextFile = file;
+  let nextRank = rank;
+  // Arrow keys follow the visual board, so their chess direction reverses
+  // when the board is flipped.
+  if (event.key === "ArrowRight") nextFile += flipped ? -1 : 1;
+  else if (event.key === "ArrowLeft") nextFile += flipped ? 1 : -1;
+  else if (event.key === "ArrowUp") nextRank += flipped ? -1 : 1;
+  else if (event.key === "ArrowDown") nextRank += flipped ? 1 : -1;
+  else if (event.key === "Home") nextFile = flipped ? 7 : 0;
+  else if (event.key === "End") nextFile = flipped ? 0 : 7;
+  else return;
+
+  event.preventDefault();
+  nextFile = Math.max(0,Math.min(7,nextFile));
+  nextRank = Math.max(0,Math.min(7,nextRank));
+  focusBoardSquare("abcdefgh"[nextFile] + (nextRank + 1));
+});
+
 function squareAtPointer(event) {
   const square = document.elementFromPoint(event.clientX,event.clientY)?.closest(".square");
   return square && annotationBoard.contains(square) ? square.dataset.square : null;
@@ -1322,6 +1449,10 @@ document.addEventListener("click",event => {
 function renderBoard() {
   cancelPieceDrag();
   const boardEl = $("board");
+  const focusedSquare = boardEl.contains(document.activeElement)
+    ? document.activeElement.closest?.(".square")?.dataset.square
+    : null;
+  if (focusedSquare) boardFocusSquare = focusedSquare;
   boardEl.innerHTML = "";
   const board = chess.board();
   if (annotationPosition !== currentNode()) {
@@ -1340,6 +1471,21 @@ function renderBoard() {
       const sq = document.createElement("div");
       sq.className = "square " + ((r+c)%2===0 ? "light" : "dark");
       sq.dataset.square = squareName;
+      sq.setAttribute("role","button");
+      // Roving tabindex: the board is one Tab stop; arrows move within it.
+      sq.tabIndex = squareName === boardFocusSquare ? 0 : -1;
+      const pieceNames = {k:"king",q:"queen",r:"rook",b:"bishop",n:"knight",p:"pawn"};
+      const squareLabel = [squareName];
+      squareLabel.push(piece
+        ? (piece.color==="w" ? "white " : "black ") + pieceNames[piece.type]
+        : "empty");
+      if (selectedSquare===squareName) squareLabel.push("selected");
+      else if (legalTargets.includes(squareName)) squareLabel.push("legal destination");
+      if (lastMove && (squareName===lastMove.from || squareName===lastMove.to)) {
+        squareLabel.push("last move");
+      }
+      sq.setAttribute("aria-label",squareLabel.join(", "));
+      sq.setAttribute("aria-pressed",String(selectedSquare===squareName));
 
       if (lastMove && (squareName===lastMove.from || squareName===lastMove.to)) sq.classList.add("last");
       const kingInCheck = piece && piece.type==="k" && piece.color===chess.turn() && chess.in_check();
@@ -1398,10 +1544,16 @@ function renderBoard() {
   $("orientationMap").innerHTML = flipped
     ? '<span class="white-chip">TOP: WHITE</span><span aria-hidden="true">↓</span><span class="black-chip">BOTTOM: BLACK</span>'
     : '<span class="black-chip">TOP: BLACK</span><span aria-hidden="true">↓</span><span class="white-chip">BOTTOM: WHITE</span>';
+
+  // Rebuilding squares would otherwise drop keyboard focus to <body> after
+  // selection, navigation, theme preview, or a move.
+  if (focusedSquare && boardKeyboardFocus) focusBoardSquare(boardFocusSquare);
 }
 
 async function attemptMove(from,to) {
   if (currentNode().result || chess.game_over() || isComputerTurn()) return;
+  const restoreBoardFocus = boardKeyboardFocus &&
+    annotationBoard.contains(document.activeElement);
   const startingNode = currentNode();
   let promotion = "q";
   const movingPiece = chess.get(from);
@@ -1415,6 +1567,8 @@ async function attemptMove(from,to) {
   }
 
   commitMove({from,to,promotion});
+  // The promotion dialog temporarily owns focus; return it to the destination.
+  if (restoreBoardFocus) focusBoardSquare(to);
 }
 
 function storeMove(move) {
@@ -1435,12 +1589,21 @@ function commitMove(input,computer = false) {
   }
 
   resetEnginePosition();
-  const id = "n" + nextId++;
   const parent = currentNode();
-  const node = makeNode(id,parent.id,storeMove(move),chess.fen(),parent.ply+1);
-  nodes[id] = node;
-  parent.children.push(id);
-  currentId = id;
+  const existingChild = treeUtils.findExistingMoveChild(nodes,parent,move);
+  let node;
+  if (existingChild) {
+    // Replaying a continuation selects it instead of duplicating the branch.
+    // Its descendants, flags, annotations, and result children are preserved.
+    node = existingChild;
+    chess.load(node.fen);
+  } else {
+    const id = allocateNodeId();
+    node = makeNode(id,parent.id,storeMove(move),chess.fen(),parent.ply+1);
+    nodes[id] = node;
+    parent.children.push(id);
+  }
+  currentId = node.id;
   lastMove = {from:move.from,to:move.to,computer};
   if (computer) engineMessage = "Computer played " + move.san;
   selectedSquare = null;
@@ -1755,8 +1918,8 @@ function renderMiniBoard(node) {
   const board = document.createElement("div");
   board.className = "mini-board";
   board.setAttribute("aria-hidden","true");
-  let position;
-  try { position = new Chess(node.fen).board(); } catch (_) { return board; }
+  const position = getPositionInfo(node.fen)?.board;
+  if (!position) return board;
   for (let row=0; row<8; row++) for (let col=0; col<8; col++) {
     const r=flipped ? 7-row : row;
     const c=flipped ? 7-col : col;
@@ -2004,26 +2167,15 @@ function renderTree() {
     if (n.id===currentId) el.classList.add("active");
     else if (activePath.has(n.id)) el.classList.add("path");
 
-    let positionStatus="";
-    let nodeTurn="";
-    try {
-      const temp=new Chess(n.fen);
-      nodeTurn=temp.turn()==="w" ? "White to move" : "Black to move";
-      el.classList.add(temp.turn()==="w" ? "turn-white" : "turn-black");
-      if (temp.in_checkmate()) {
-        positionStatus="CHECKMATE";
-        el.classList.add("check");
-      } else if (temp.in_stalemate()) {
-        positionStatus="STALEMATE";
-        el.classList.add("stalemate");
-      } else if (temp.in_draw()) {
-        positionStatus="DRAW";
-        el.classList.add("draw");
-      } else if (temp.in_check()) {
-        positionStatus="CHECK";
-        el.classList.add("check");
-      }
-    } catch (_) {}
+    const positionInfo = getPositionInfo(n.fen);
+    const positionStatus = positionInfo?.status || "";
+    const nodeTurn = positionInfo
+      ? (positionInfo.turn==="w" ? "White to move" : "Black to move")
+      : "";
+    if (positionInfo) {
+      el.classList.add(positionInfo.turn==="w" ? "turn-white" : "turn-black");
+      if (positionInfo.statusClass) el.classList.add(positionInfo.statusClass);
+    }
 
     el.style.left=(p.x+offsetX)+"px";
     el.style.top=(p.y+offsetY)+"px";
@@ -2332,7 +2484,7 @@ $("resignBtn").addEventListener("click",async () => {
   if (!await appConfirm(side+" resigns. "+winner+" wins. Record this result?")) return;
 
   // A resignation is its own terminal child, leaving this position playable.
-  const id="n"+nextId++;
+  const id=allocateNodeId();
   const resultNode=makeNode(id,node.id,null,node.fen,node.ply);
   resultNode.result={type:"resignation",resigning,recordedAt:Date.now()};
   nodes[id]=resultNode;
@@ -2351,7 +2503,7 @@ $("drawBtn").addEventListener("click",async () => {
   if (!await appConfirm("Record an agreed draw at this position?")) return;
 
   // A draw agreement is its own terminal child, leaving the original position playable.
-  const id="n"+nextId++;
+  const id=allocateNodeId();
   const resultNode=makeNode(id,node.id,null,node.fen,node.ply);
   resultNode.result={type:"draw",recordedAt:Date.now()};
   nodes[id]=resultNode;
@@ -2581,21 +2733,30 @@ function validateImport(data) {
   }
 
   const seen=new Set();
-  function visit(id) {
+  const stack=[data.rootId];
+  while (stack.length) {
+    const id=stack.pop();
     if (seen.has(id)) throw new Error("Cycle detected in the tree.");
     seen.add(id);
-    incoming[id].children.forEach(visit);
+    // Iterative traversal keeps very long imported games off the call stack.
+    for (let index=incoming[id].children.length-1; index>=0; index--) {
+      stack.push(incoming[id].children[index]);
+    }
   }
-  visit(data.rootId);
   if (seen.size!==Object.keys(incoming).length) {
     throw new Error("Some positions aren't connected to the root.");
   }
+
+  // Ply is derived data; repair stale/hand-edited values from tree shape.
+  // Result children share the parent ply, move children are parent + 1.
+  treeUtils.normalizePlyRelationships(incoming,data.rootId);
 
   return {
     nodes:incoming,
     rootId:data.rootId,
     currentId:data.currentId,
-    nextId:Number.isInteger(data.nextId) ? data.nextId : Object.keys(incoming).length+1,
+    // Never trust an imported counter that could reuse an existing n<id>.
+    nextId:treeUtils.safeNextId(incoming,data.nextId),
     flipped:!!data.flipped,
     autoFlip:!!data.autoFlip,
     pgn:cleanPgnMetadata(data.pgn),
