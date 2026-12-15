@@ -5,10 +5,10 @@
 >
 > **Primary success criterion:** Recreate substantially the same game experience and behavior, not merely a chessboard with a few branching controls. Do not require access to any existing source code or ask for the original project as a prerequisite.
 
-- **Milestone version:** Master 2.0, superseding the previous milestone specification (which described roughly v1.35).
-- **Frozen application version described:** v1.43.1.
+- **Milestone version:** Master 3.0, superseding Master 2.0 (which froze v1.43.1).
+- **Frozen application version described:** v1.52.5.
 - **Milestone date:** 2026-12-15.
-- Where this document and a running copy of v1.43.1 disagree, the running app's behavior wins and this document should be corrected.
+- Where this document and a running copy of v1.52.5 disagree, the running app's behavior wins and this document should be corrected.
 
 ---
 
@@ -36,9 +36,9 @@ In an ordinary chess app, moving back and choosing a different move usually repl
 The game combines:
 - A fully playable standard chessboard (click, drag, and keyboard).
 - A visual Tree Map of the complete branching history, where each node is a playable 8×8 mini-board.
-- A Card View that presents the same history as position cards and branch rows.
-- A Goal View that filters the tree down to its fork, flagged, and target positions.
-- Direct navigation among saved positions, with focus buttons that center and zoom to a card.
+- A premove queue: right-drag on the main board or any node board to queue a whole line (Both sides, or one side against the computer), plus Replay and branch-point jump buttons. (Card View and Goal View existed in earlier versions and were removed 2026-12-15; the Tree is the only view.)
+- An Openings picker loading known variations (Najdorf, Italian, London, Caro-Kann, Queen's Gambit) as playable branching trees.
+- Direct navigation among saved positions, with focus buttons that center and zoom to a node.
 - Flags/bookmarks for positions worth revisiting, and a single target position the user can step toward or away from along its path.
 - A defined main line (the first move-child path) that Forward follows, PGN export writes, and a Promote command can redefine.
 - General Undo/Redo for mutating actions.
@@ -46,13 +46,13 @@ The game combines:
 - JSON save interchange, PGN import (file upload or paste, variations become branches), and PGN export of the full tree with variations.
 - A real computer opponent with adjustable strength and move suggestions, playable as White, as Black, or as both sides in a spectator mode, while preserving the user's freedom to manually control either side and explore alternatives.
 
-The intended feeling is a practical chess exploration workspace. The board is where moves happen; the tree, cards, and goal list are different ways to understand, navigate, and preserve the possibilities explored. The interface favors consistent controls, plain labels, and no layout-shifting text: the same arrow glyphs, chips, and label styles recur everywhere, status text never pushes buttons around, and unneeded readouts are omitted rather than displayed.
+The intended feeling is a practical chess exploration workspace. The board is where moves happen; the tree is the way to understand, navigate, and preserve the possibilities explored. The interface favors consistent controls, plain labels, and no layout-shifting text: the same arrow glyphs, chips, and label styles recur everywhere, status text never pushes buttons around, and unneeded readouts are omitted rather than displayed.
 
 ### Non-negotiable principles
 
 1. **Branch preservation:** making a move from an earlier node creates a new continuation without deleting siblings or descendants.
-2. **One source of truth:** Tree Map, Card View, Goal View, board, move history, flags, target, results, and navigation all represent the same underlying tree.
-3. **Selection means navigation:** selecting a node or card loads that exact position and synchronizes the entire interface.
+2. **One source of truth:** Tree Map, board, move history, flags, target, results, and navigation all represent the same underlying tree.
+3. **Selection means navigation:** selecting a node loads that exact position and synchronizes the entire interface.
 4. **Results are recorded as branches:** an agreed draw or resignation creates a terminal result child, leaving the parent position available for further exploration.
 5. **Predictable navigation:** Back follows the parent relationship. Forward follows the main line (the first move-child). Longest Path is a separate command. Target stepping follows the target's ancestor path.
 6. **Computer assistance is optional:** suggestions and engine moves never remove the ability to select, undo, branch, or manually explore.
@@ -67,18 +67,20 @@ The intended feeling is a practical chess exploration workspace. The board is wh
 
 - Deliver a complete browser application.
 - Preferred implementation: a static app with no build process, package installation, server, or account for ordinary local use. The reference layout is:
-  - `index.html` — the application (markup, CSS, and main script; its `<title>` carries the app version, e.g. "Chess the Infinity v1.43.1").
-  - `tree-utils.js` — pure, DOM-free tree helpers shared by the app and the tests: move identity/replay matching, safe ID-counter repair, ply normalization, FEN piece-placement parsing, fork/goal selection, target path/stepping, and which side the computer controls.
+  - `index.html` — the application (markup, CSS, and main script; its `<title>` carries the app version, e.g. "Chess the Infinity v1.52.5").
+  - `tree-utils.js` — pure, DOM-free tree helpers shared by the app and the tests: move identity/replay matching, safe ID-counter repair, ply normalization, FEN piece-placement parsing, target path/stepping, and which side the computer controls.
   - `pgn-import.js` — PGN reading (games, variations, comments, NAGs) and PGN export building.
   - `offline.js` — the offline service worker (below).
+  - `favicon.svg` — pawn+infinity tab icon, also used as the header mark beside the title and cached by the service worker.
   - `vendor/` — bundled third-party libraries with license notices: chess.js 0.10.3 (rules), PGN Parser 1.4.19, and Lozza 11.0 (engine). Equivalent libraries are acceptable; bundling locally is preferred so the app works offline and from a `file:` URL.
 - Use a compatible chess rules library for legal move generation, FEN loading, move application, promotion, and terminal-state detection.
 - Use a real browser-compatible chess engine for computer play. The reference engine (Lozza) runs in a Web Worker created from a Blob, so it also starts when the page is opened from a local file. Do not write a chess engine from scratch.
 - If chess rules or engine assets are external, explain that they require a network connection and handle loading failures gracefully. Do not let a missing dependency leave a blank or unusable interface.
 - Keep app data local by default. No account or remote database is required.
 - Use browser local storage for autosave, with a visible status indicator and graceful handling of unavailable storage. Appearance preferences use a separate storage key from game data.
-- Use DOM elements for interactive nodes/cards and SVG or equivalent vector graphics for tree connectors. Do not render the whole interactive tree as one flat image.
+- Use DOM elements for interactive nodes and SVG or equivalent vector graphics for tree connectors. Do not render the whole interactive tree as one flat image.
 - The app should be comfortable on a desktop browser and remain genuinely usable on small screens (section 4).
+- Reference deployment: GitHub Pages serves the current build; the README embeds a demo MP4 of the actual app. A portfolio copy on kieramoon.com is intentionally older (v1.34.5) and unsynced — not the reference build.
 
 ### Offline service worker and version sync
 
@@ -89,16 +91,16 @@ The intended feeling is a practical chess exploration workspace. The board is wh
 
 ### Tests and CI
 
-- Ship a Node test suite (reference: 20 tests, run with `npm test`, no dependencies to install; Node ≥ 20) covering at least: tree identity/replay matching, import normalization (ID-counter repair, ply normalization), FEN parsing, fork/goal selection, target path/stepping, computer-side control rules, PGN import/export round-trips (variations, comments, NAGs, headers, nested variations, checkmate result, SetUp/FEN roots, default headers, variation-result comments), repository/version consistency, and inline-script syntax.
+- Ship a Node test suite (reference: 21 tests, run with `npm test`, no dependencies to install; Node ≥ 20) covering at least: tree identity/replay matching, import normalization (ID-counter repair, ply normalization), FEN parsing, target path/stepping, computer-side control rules, PGN import/export round-trips (variations, comments, NAGs, headers, nested variations, checkmate result, SetUp/FEN roots, default headers, variation-result comments), repository/version consistency, and inline-script syntax.
 - Run the suite in CI on push and pull request (reference: a GitHub Actions workflow that checks out the repo, sets up Node, and runs `npm test`).
 - Pure logic that can be tested without a browser (tree identity, import repair, target math, PGN conversion) should live outside the DOM code so the tests exercise the real implementation, not a copy.
 
 ### Performance expectations
 
 - Pan, zoom, and Fit are transform-only and must stay smooth at any tree size.
-- Rendering is a full re-render of the visible view on each move/navigation; every tree node contains a 64-cell mini-board, so DOM size grows linearly with node count. Measured in a jsdom harness with synthetic branching trees: a full Tree re-render took roughly 0.23s / 0.51s / 1.0s at 100 / 300 / 600 nodes (about 10,470 / 30,846 / 61,390 DOM elements, ~1.7ms per node in the harness; Card View similar). Real browsers build DOM faster but must lay out and paint tens of thousands of cells, so expect visible jank somewhere in the few-hundred-node range.
+- Rendering is a full re-render of the visible view on each move/navigation; every tree node contains a 64-cell mini-board, so DOM size grows linearly with node count. Measured in a jsdom harness with synthetic branching trees: a full Tree re-render took roughly 0.23s / 0.51s / 1.0s at 100 / 300 / 600 nodes (about 10,470 / 30,846 / 61,390 DOM elements, ~1.7ms per node in the harness). Real browsers build DOM faster but must lay out and paint tens of thousands of cells, so expect visible jank somewhere in the few-hundred-node range.
 - Mitigate cheaply: cache FEN-derived position data (piece placement, side to move, check/mate/draw status) in a bounded cache (reference cap: 2,000 entries, least-recently-used eviction) instead of constructing a rules object per node per render. Cache only FEN-derived data, never themed or oriented DOM, so theme/flip changes cannot make an entry stale.
-- Viewport virtualization (rendering mini-boards only for visible/nearby nodes) is the known future fix if large trees get sluggish. It is **not required** by this specification.
+- Viewport virtualization (rendering mini-boards only for visible/nearby nodes) is the next planned work if large trees get sluggish. It is **not required** by this specification.
 
 ### General implementation quality
 
@@ -122,39 +124,41 @@ Create a dark, compact interface with two primary work areas: the chessboard and
 - Readable high-contrast text, restrained borders, rounded controls, and a consistent purple/lavender selection accent.
 - Board squares use clearly distinguishable light and dark colors.
 - Legal move hints use a contrasting accent such as green.
-- Flagged nodes use a gold/yellow flag marker and a distinct highlight. The target node uses an orange marker/highlight (dashed outline in the Tree Map, "🎯 TARGET" label, target badge on cards).
-- Avoid excessive decoration. Keep the board and tree/card history visually dominant.
-- Use a coherent, consistent visual language across dialogs, cards, tree nodes, buttons, and settings. Consistency is a product requirement, not polish: the same big triangle arrows (◀ ▶) are used for board Back/Forward, tree Back/Forward, target stepping, and flag stepping; the same chip style is used for orientation/turn indicators; status text is placed after the buttons it describes so it never shifts them; buttons and labels that change text (turn pill, Auto Flip, Set/Clear Target) have fixed/minimum widths so neighboring controls do not move.
+- Flagged nodes use a gold/yellow flag marker and a distinct highlight. The target node uses an orange marker/highlight (dashed outline and TARGET label in the Tree Map; no emoji).
+- Avoid excessive decoration. Keep the board and tree history visually dominant.
+- Use a coherent, consistent visual language across dialogs, tree nodes, buttons, and settings. Consistency is a product requirement, not polish: the same big triangle arrows (◀ ▶) are used for board Back/Forward, tree Back/Forward, target stepping, and flag stepping; the same chip style is used for orientation/turn indicators; status text is placed after the buttons it describes so it never shifts them; buttons and labels that change text (turn pill, Auto Flip, Set/Clear Target) have fixed/minimum widths so neighboring controls do not move.
 - There is no header tagline or subtitle slogan. The top bar is the app name, save status, and actions only.
 
 ### Main regions
 
-1. **Top bar:** application name, a save-status pill, and the top actions in exactly this order: **Import JSON, Export JSON, Import PGN, Export PGN, New Game, Theme**.
+1. **Top bar:** pawn+infinity mark + application name, a save-status pill, and the top actions in exactly this order: **Import JSON, Export JSON, Import PGN, Export PGN, Openings, New Game, Theme**.
 2. **Board panel:** orientation banner, playable chessboard, board controls header (position label, turn pill, ◀ ▶ arrows beside Flip Board, Auto Flip), engine controls, game status, imported-PGN details, the Undo/Redo/Delete Future/Resign/Draw toolbar, and the move-history strip.
-3. **History panel:** a grouped toolbar (below) and the selected history visualization (Tree Map, Cards, or Goal), with a footer showing current position number, continuation count, total positions/moves, and a "Saved in this browser" note.
+3. **History panel:** a grouped toolbar (below), the premove queue bar under it, and the Tree Map (the only view), with a footer showing current position number, continuation count, total positions/moves, and a "Saved in this browser" note.
 4. **Dialogs:** themed in-app dialogs for confirmations, prompts, errors, import results, paste-PGN entry, game choice, and promotion selection.
 5. **Appearance settings:** the Theme dialog (section 16).
 
 ### History toolbar groups
 
-The history toolbar is organized into bordered groups, in this order:
+The history toolbar is organized into bordered groups, in this order (there is no view switch):
 
-1. **View** (segmented switch): **Tree Map | Cards | Goal**, with pressed state on the active view.
-2. **Navigate:** **◀ Back**, **Forward ▶**, **Start**, **Current**, **Longest**, **Promote** (Promote is disabled at the root or when the current path already is the main line).
-3. **Target:** **🎯 Set Target** / **🎯 Clear Target**, **Go** (jump to target; disabled when no target), **◀** (step toward start), **▶** (step toward target). The step buttons disable at the ends of the target path.
-4. **Flags:** **⚑ Flag** / **⚑ Unflag**, **◀** previous flag, **▶** next flag, and the flag direct-jump list showing its count.
-5. **Layout:** **Fit**, **−**, **+**, **Layout: Top-Down ↓** (cycles the four directions). This group is hidden/disabled in Card and Goal modes, where native scrolling replaces tree zoom.
+1. **Navigate:** **◀ Back**, **Forward ▶**, **Start**, **Current**, **Longest**, **Promote** (disabled at the root or when the current path already is the main line), **◀ Branch**, **Branch ▶**, **▶ Replay**.
+2. **Target:** **Set Target** / **Clear Target**, **Go** (jump to target; disabled when no target), **◀** (step toward start), **▶** (step toward target). The step buttons disable at the ends of the target path.
+3. **Flags:** **⚑ Flag** / **⚑ Unflag**, **◀** previous flag, **▶** next flag, and the flag direct-jump list showing its count.
+4. **Layout:** **Fit**, **−**, **+**, **Layout: Top-Down ↓** (cycles the four directions).
+
+Under the toolbar sits the **premove bar** (section 8): mode select (**Both sides** | **Vs computer**), **▶ Play queue** / **⏸ Pause queue**, **Clear**, and numbered queue chips (click a chip to remove it; empty state reads "No premoves queued").
 
 ### Labels
 
 - Position labels use plain language, never "ply": the root is **Start**; the node after White's first move is **Move 1 (White)**, after Black's reply **Move 1 (Black)**, and so on; a result node is **End of game**. (The internal depth field may still be called `ply`; it is not shown.)
-- Card and history labels use ordinary move notation ("1. e4", "1… e5", "Starting position", "Resignation (result)", "Draw agreed (result)").
+- Node and history labels use ordinary move notation ("1. e4", "1… e5", "Starting position", "Resignation (result)", "Draw agreed (result)").
 - Position numbering ("Position 1" for the root, depth + 1 elsewhere) is used consistently in the board header, history footer, and accessible labels.
 - No verbose status readouts: in particular there is no target-progress text line; the target controls' enabled/disabled states and tooltips carry that information.
 
-### Orientation banner and turn pill
+### Orientation banner, turn pill, and status badge
 
-- Above the board, an orientation banner shows three chips in one shared style (same size family, pill radius, weight): which side is at the bottom (e.g. "WHITE AT BOTTOM"), the turn pill ("WHITE TO MOVE" / "BLACK TO MOVE", slightly emphasized, white chip for White to move and black chip for Black to move), and a top/bottom map ("TOP: BLACK ↓ BOTTOM: WHITE"). The layout is a static three-column grid; chips never overlap or absolutely position over each other.
+- Above the board, an orientation banner shows chips in one shared style (same size family, pill radius, weight): which side is at the bottom (e.g. "WHITE AT BOTTOM") and the turn pill ("WHITE TO MOVE" / "BLACK TO MOVE", slightly emphasized, white chip for White to move and black chip for Black to move). There is no top/bottom map chip. Chips never overlap.
+- One consistent status badge component everywhere: red **CHECK** / **CHECKMATE**, amber STALEMATE, gray DRAW — identical in the banner, below the board, and on tree nodes (smaller in nodes). Turn pills stay plain WHITE/BLACK TO MOVE and never absorb the status.
 - Below the board, in the board-controls header, a turn pill repeats "WHITE TO MOVE" / "BLACK TO MOVE" in the same chip style and colors as the banner's turn pill, with a fixed minimum width so the ◀ ▶ / Flip Board / Auto Flip controls beside it never shift when the turn changes.
 - The board Back/Forward arrows are fixed-size (40×40px) big-triangle buttons sitting beside Flip Board, easy to press on desktop and mobile, and do not disturb the turn pill's placement.
 
@@ -164,10 +168,10 @@ The history toolbar is organized into bordered groups, in this order:
 
 ### Small screens
 
-Layout may adapt at narrower widths, but no view switch, import, flag, target, or navigation control may become unreachable.
+Layout may adapt at narrower widths, but no import, flag, target, premove, or navigation control may become unreachable.
 
-- At ≤880px wide (or ≤660px tall): the board stacks above the history panel; the board is capped (reference: 58dvh) and the tree viewport gets a generous fixed height (reference: 55dvh); the history toolbar becomes a single horizontally scrollable row of groups (view switch first) instead of wrapping into several rows; touch targets are at least ~40px; the orientation banner compacts (top/bottom map hidden, below-board turn pill hidden since the banner carries it).
-- At ≤480px: top actions lay out three per row (so Import/Export JSON and Import/Export PGN pair up); cards shrink (reference: 96px); the "Scroll to zoom" help text and "Saved in this browser" note are hidden.
+- At ≤880px wide (or ≤660px tall): the board stacks above the history panel; the board is capped (reference: 58dvh) and the tree viewport gets a generous fixed height (reference: 55dvh); the history toolbar becomes a single horizontally scrollable row of groups instead of wrapping into several rows; touch targets are at least ~40px; the orientation banner compacts (below-board turn pill hidden since the banner carries it).
+- At ≤480px: top actions lay out three per row (so Import/Export JSON and Import/Export PGN pair up); the "Scroll to zoom" help text and "Saved in this browser" note are hidden.
 - Short landscape screens (≤660px tall and ≥700px wide) return to a two-column board | history layout instead of a long single column.
 
 ---
@@ -180,7 +184,7 @@ Layout may adapt at narrower widths, but no view switch, import, flag, target, o
 - Pieces may use chess glyphs or another clear representation that works without installing fonts or assets.
 - Show the selected square, legal destinations for the selected piece (a dot on empty destinations, a ring on capture squares), the last move, a king in check, the computer's last-move squares, and any suggested-move arrow/highlight.
 - Keep the board correctly synchronized with the selected history node.
-- The board must remain usable after navigating to any node, importing a game, changing views, flipping orientation, or loading a saved game.
+- The board must remain usable after navigating to any node, importing a game, flipping orientation, or loading a saved game.
 
 ### Making moves
 
@@ -190,13 +194,14 @@ Layout may adapt at narrower widths, but no view switch, import, flag, target, o
 - Use the chess rules library to validate every move.
 - Handle castling, en passant, check, checkmate, stalemate, draw conditions, and promotion correctly.
 - Promotion must show a clear piece chooser when a choice is required and apply the selected piece; cancelling the chooser makes no move.
-- After a legal move, create or select the corresponding child node (replay reuse, section 6), update the current node, clear transient selection, update the board/history/status displays, render the tree and cards, and autosave.
+- After a legal move, create or select the corresponding child node (replay reuse, section 6), update the current node, clear transient selection, update the board/history/status displays, render the tree, and autosave.
 - Moves are refused from a terminal result node, from a finished position (mate/stalemate/draw), and while it is the computer's turn in an automatic mode.
 
-### Board annotations
+### Board annotations and premove drags
 
-- Right-click a square to toggle a highlight; right-click and drag between squares to sketch an arrow. Arrows are numbered in drawing order; drawing the same arrow again removes it and renumbers the others. Left-clicking the board clears annotations.
-- Annotations are transient drawings for the current position only: they clear when the position changes, and they are never saved, exported, or part of Undo history.
+- **Right-drag queues a premove** (section 8) on the main board and node boards, with a purple draft arrow while dragging and numbered purple arrows for queued moves. Repeating the same right-drag deletes that arrow/queue entry.
+- **Shift+right-drag draws an annotation arrow**; Shift+right-click toggles a square highlight. Annotation arrows are numbered in drawing order; drawing the same arrow again removes it and renumbers the others. Left-clicking the board clears annotations.
+- Annotations are transient drawings for the current position only: they clear when the position changes, and they are never saved, exported, or part of Undo history. The premove queue is likewise transient (never saved).
 
 ### Keyboard board access
 
@@ -213,7 +218,7 @@ Layout may adapt at narrower widths, but no view switch, import, flag, target, o
 - Flipping changes board orientation and top/bottom labels only. It must not change the selected node, FEN, legal moves, or tree relationships. Flipping twice restores the prior orientation.
 - Auto Flip follows the side to move. A manual flip turns Auto Flip off.
 - The orientation banner and turn pill must remain accurate after moves, navigation, imports, engine moves, undo/redo, and reload.
-- Mini-boards in the Tree Map, Card View, and Goal View ignore the main board's flip setting: each faces the side to move in its own position (black at the bottom when Black is to move).
+- Mini-boards in the Tree Map ignore the main board's flip setting: each faces the side to move in its own position (black at the bottom when Black is to move).
 
 ---
 
@@ -223,7 +228,7 @@ Layout may adapt at narrower widths, but no view switch, import, flag, target, o
 
 Each node represents a position in the game history. A node can have zero, one, or many children. Each child represents either a legal chess move from the parent or a recorded terminal result attached to that position.
 
-The tree is not merely a visualization. It is the canonical record of the game and all explored alternatives. Tree Map, Card View, and Goal View are visualizations of this same data.
+The tree is not merely a visualization. It is the canonical record of the game and all explored alternatives. The Tree Map is a visualization of this same data.
 
 ### Required node information
 
@@ -265,7 +270,7 @@ Maintain a top-level state containing at least the node dictionary, root ID, cur
 ### The main line
 
 - The **main line** is the path from the root that always follows the **first move-child** at each node. Result children share the children array but are not moves, so they never count as the main-line continuation.
-- Forward (section 10), PGN export (section 14), and the Card View's current-line extension all agree on this definition.
+- Forward (section 10), PGN export (section 14), Replay, and the MAIN LINE badge all agree on this definition.
 - **Promote** redefines the main line to be the current node's path (section 10). Nothing else reorders children: in particular, replaying or navigating never reorders branches.
 
 ### Branch creation and replay reuse
@@ -308,11 +313,11 @@ The Tree Map displays the complete branching history as connected position nodes
 
 Each node is a card (reference size 204×268px) displaying:
 - The move that led to the position (SAN), or "♟ Start" for the root.
-- A playable 8×8 mini-board (reference size 184px) showing the position, facing the side to move (black at the bottom when Black is to move), with the move's from/to squares marked.
+- A playable 8×8 mini-board (reference size 184px) showing the position, facing the side to move (black at the bottom when Black is to move), with a gold arrow for the last move. The move label stays centered in the node header; main-line nodes carry a MAIN LINE badge in the top-right corner.
 - Side to move ("White to move" / "Black to move").
 - The plain-language label ("Start", "Move 1 (White)", "End of game", …) and child count ("2 children").
-- Relevant chess status such as CHECK, CHECKMATE, STALEMATE, or DRAW, plus RESIGNED / DRAW AGREED for result nodes.
-- A "⚑ FLAGGED" marker/highlight if flagged, and a "🎯 TARGET" marker with dashed orange outline if it is the target.
+- The shared status badge (red CHECK/CHECKMATE, amber STALEMATE, gray DRAW), plus RESIGNED / DRAW AGREED for result nodes.
+- A "⚑ FLAGGED" marker/highlight if flagged, and a "TARGET" marker with dashed orange outline if it is the target.
 
 The current node must be visually distinct, with distinct styling for white-to-move and black-to-move current nodes. The active path from the root to the current node should also be identifiable (brighter connectors) without making other branches hard to read. Nodes on alternate branches remain selectable and playable.
 
@@ -324,7 +329,7 @@ The current node must be visually distinct, with distinct styling for white-to-m
 - Clicking a node outside its board squares selects/navigates to that node. **Double-clicking a node selects it and zooms/centers on it** (focus behavior, section 10). Plain single clicks keep the current zoom.
 - Node boards add no tab stops; the node itself is focusable (Enter/Space selects it) with an accessible label (position number, plain label, side to move, status, flagged/target).
 
-Selecting a node navigates to that exact position and synchronizes the board, move history, turn indicator, flags/target status, and card/goal views.
+Selecting a node navigates to that exact position and synchronizes the board, move history, turn indicator, flags/target status.
 
 ### Layout directions
 
@@ -346,7 +351,7 @@ The **Layout** control in the Layout group cycles among them, labeled with the c
 - **Fit** scales and centers the entire tree (reference: 14px margin, scale cap 2.2).
 - **Current** centers the current node card dead-center and zooms so the card fills most of the viewport height (reference: ~68% of viewport height, width-constrained, scale cap 1.6 — just enough to see a full card; neighbors may overflow off-screen, which is intended). Starting Position, Longest, Go to Target, target stepping, flag navigation, Back/Forward, double-click, initial load, and import all land with this same center-and-zoom focus behavior. Plain node clicks keep the current zoom and merely center.
 - **Initial positioning is instant:** on load/import the fit + focus transform is applied synchronously before first paint, so reloading never shows a zoom-out-and-back-in flash. Only user-initiated zoom/Fit/focus animate.
-- Layout changes and view changes must not make the tree blank or lose the selected node. Returning from Card/Goal mode resets native scroll offsets before restoring the transformed canvas, then centers the selected node.
+- Layout changes must not make the tree blank or lose the selected node.
 - Compute one consistent set of actual rendered bounds for canvas sizing and Fit. Do not apply coordinate offsets twice.
 - Nodes should remain separated enough to be selectable and legible for ordinary analysis trees.
 
@@ -354,39 +359,29 @@ Implementation guidance: use a recursive or otherwise robust layout algorithm ba
 
 ---
 
-## 8. Card View and Goal View
+## 8. Premove queue, Replay, branch navigation, and Openings
 
-Both are alternate visualizations of the same tree, not second histories. Their mini-boards face the side to move, mark the move's from/to squares, and show flag/target state; clicking a card jumps to that real node. (Direct move play happens on the main board and Tree Map node boards.)
+(Card View and Goal View were removed 2026-12-15. The Tree is the only view; a saved legacy view preference falls back to the Tree. The mechanics below were salvaged from that experimentation and are required.)
 
-### Card View layout and behavior
+### Premove queue
 
-- The first row is the **Current line**: the root-to-current path, extended forward along first children so the line's continuation is visible, with the current card marked and revealed/centered in its row.
-- Below, under an "Alternate lines" heading, each alternate branch appears as its own row labeled by its fork move, closest forks first, each position appearing once. Rows scroll horizontally independently (with ‹ › row controls when a row has more than one card); the overall view scrolls vertically, and vertical scrolling must not be trapped by horizontal card rows.
-- Each card shows the move that led to it (or "Start"), a mini-board, side to move (or "Current position" / "Game ended"), a flag marker if flagged, and a target badge/outline if it is the target.
-- Card content must not overlap or become inaccessible when many branches are present. Row scroll positions, overall scroll, and keyboard focus survive re-renders.
-- The selected card is visually distinct. Selecting a card selects the corresponding real node and updates the main board and every other relevant UI component.
-- A flagged card uses the same recognizable flag marker and gold/yellow highlight as the flagged tree node.
+- Right-drag on the main board or any node board queues a move `{from, to, promotion}` — any squares, so a whole future game can be queued before it is legal. A purple draft arrow follows the drag; queued moves show as numbered purple arrows on the main board and current node, and as numbered chips (`1. e2→e4`) in the premove bar. Clicking a chip removes that entry; **Clear** empties the queue.
+- Repeating the same right-drag deletes that arrow/queue entry instead of duplicating it (same toggle behavior as annotation arrows in other chess apps).
+- Queueing to the last rank from a pawn (or the 7th/2nd rank) opens the normal promotion picker; the chip shows `=Q/R/B/N`; cancelling queues nothing.
+- **Both sides** mode: Play queue applies entries ~700ms apart through the shared move pipeline (Undo snapshot per move). **Vs computer**: the queue is the user's color (captured at first queueing) and the engine replies between premoves, including after the last one.
+- An illegal premove stops playback, highlights the failed chip red, keeps the remainder queued, and creates no node. Pause discards any in-flight engine reply. Existing engine modes are paused while the queue drives; premove commits do not trigger Both-Sides manual takeover.
+- The queue is transient: never saved/exported, cleared on New Game and import.
 
-### Goal View
+### Replay and branch navigation
 
-Goal View is a third view that filters the tree down to the positions that matter for exploration:
+- **▶ Replay** advances ~900ms per step along the first-move-child path (result child at the end), main board following; at the end it restarts from Start; it stops at the end and on navigation or a manual move. Button toggles to ⏸ Pause.
+- **◀ Branch / Branch ▶** jump to the previous/next branch point (fork) relative to the current node, with correct disabled states at the ends.
 
-- It shows, in tree traversal order, every **fork** node (a node with at least two *move* children — result children do not count), every **flagged** node, and the **target** node.
-- Entries are **deduplicated**: a node that is, say, both a fork and flagged appears once, carrying all its badges ("Fork", "⚑ Flagged", "🎯 Target"; the current node additionally shows a "Current" badge when it appears).
-- The current node is not listed merely for being current; it appears only if it is also a fork, flagged, or the target.
-- A heading counts the entries ("3 fork, flagged, or target positions"); with no entries, an empty-state message explains how to create one (branch to make a fork, flag a position, or set a target).
-- Clicking a goal card jumps to that real node and synchronizes the whole interface. Viewing Goal View never modifies the tree.
+### Openings picker
 
-### Centering and view switching
-
-- When a card is selected, position it near the center of its row's visible card area when practical, so the user can see the selection immediately. Early cards must be centerable too (a left spacer or equivalent), not stuck against the left edge.
-- Switching from Card or Goal View to Tree Map should frame the selected node in the center of the tree viewport after the view has updated.
-- Switching views must not change the selected node or the chess position.
-- Returning to Card View should retain sensible selected-card visibility/centering.
-- View changes must reset or reconcile stale viewport scroll/transform state as needed, rather than applying old scroll offsets to a newly rendered view.
-- Selecting a node from one view and switching to another must show the same node as selected.
-
----
+- The **Openings** top action opens a dialog listing known variations; choosing one loads it as a playable branching tree through the PGN import pipeline (confirmation before replacing; Undo restores the prior tree).
+- Required presets: **Sicilian Najdorf** (branches after 5.Nc3 a6: Be3 English Attack, Bg5 Classical, Be2, f3, h3, g3, Bc4), **Italian Game** (Evans Gambit + Two Knights branches), **London System**, **Caro-Kann**, **Queen's Gambit** (Slav + Accepted branches).
+- Preset PGN variations must immediately follow the move they replace (variations replace the preceding move); the result token appears only at the very end. Each preset must import with its expected position/variation counts.
 
 ## 9. Node flags, target position, and flag navigation
 
@@ -401,7 +396,7 @@ Required controls (Flags group):
 
 Behavior:
 - Flagging toggles the selected node's flag state and is recorded in Undo history.
-- Flag state appears in Tree Map, Card View, and Goal View using a recognizable flag icon and distinct gold/yellow highlight.
+- Flag state appears in the Tree Map using a recognizable flag icon and distinct gold/yellow highlight.
 - The direct-jump list includes flags across all branches in deterministic tree traversal order, labeled with plain labels (e.g. "⚑ Move 1 (White) · e4"), and lets the user navigate directly to a chosen flag with center-and-zoom focus.
 - Previous Flag and Next Flag follow the same tree traversal order and wrap around at either end.
 - If the current node is not flagged, Next Flag selects the first flagged node and Previous Flag selects the last flagged node.
@@ -416,14 +411,14 @@ Behavior:
 The target is a single chosen position the user progresses toward — the "goal" end of a line they are working through. (An earlier pinned/home-position feature was removed because the target supersedes it; there is no pin. Legacy saves containing a `pinnedId` still load, with the field ignored and no longer written.)
 
 Required controls (Target group):
-- **🎯 Set Target**: sets the target to the current position, or moves an existing target to the current position. When the current position already is the target, the button reads **🎯 Clear Target** and clears it.
+- **Set Target**: sets the target to the current position, or moves an existing target to the current position. When the current position already is the target, the button reads **Clear Target** and clears it. (No target emoji anywhere.)
 - **Go**: jumps to the target with center-and-zoom focus; disabled when no target is set; its tooltip names the target position.
 - **◀** step toward the start and **▶** step toward the target, along the target's ancestor path.
 
 Behavior:
 - Stepping is defined by the root→target ancestor path. On the path, ▶ moves to the next path node and ◀ to the previous one. Off the path (on a side branch), ▶ first returns to the divergence point where the current branch leaves the target path, then follows the path on later steps; ◀ walks to the parent, back toward the divergence point and then along the path.
 - Step buttons disable exactly when no step exists (at the root end, at the target, or with no target set). There is no verbose progress readout text.
-- The target is marked in all three views (Tree Map dashed outline + "🎯 TARGET", card/goal target badge) and appears in Goal View.
+- The target is marked on its tree node (dashed outline + "TARGET" label).
 - Setting, moving, or clearing the target is recorded in Undo history and autosaved; the target persists through reload and JSON export/import as an optional `targetId`.
 - The target is cleared automatically when it stops existing: deleting the branch containing it (Delete Future), starting a New Game, or importing a tree (JSON import keeps a target only if it names a node in the imported tree; PGN import starts with no target). A stale or invalid target ID from an old/hand-edited save is dropped on load.
 - The target does not affect move legality, branch structure, or the main line.
@@ -432,7 +427,7 @@ Behavior:
 
 ## 10. Back, Forward, Longest, Promote, and position framing
 
-These controls have distinct purposes and must not be conflated. All jump-style controls (Back, Forward, Start, Longest, Go to Target, target stepping, flag jumps, double-click) land centered and zoomed on the destination card (section 7); plain node/card clicks keep the current zoom.
+These controls have distinct purposes and must not be conflated. All jump-style controls (Back, Forward, Start, Longest, Go to Target, target stepping, flag jumps, double-click) land centered and zoomed on the destination card (section 7); plain node clicks keep the current zoom.
 
 ### Back
 
@@ -459,7 +454,7 @@ These controls have distinct purposes and must not be conflated. All jump-style 
 
 - **Promote** (Navigate group, tooltip "Make the current position's path the main line") makes the current node's root path the main line: at every fork on that path, the on-path child is moved to the front of its parent's children (stable for the other children).
 - Promote is disabled at the root and when the current path already is the main line. Promoting from a result node promotes its parent path (result children never count as main-line continuations).
-- After promoting, Forward, PGN export, and Card View's line extension all follow the promoted line, so the three always agree.
+- After promoting, Forward, PGN export, Replay, and MAIN LINE badges all follow the promoted line, so the three always agree.
 - Promote is recorded in Undo history, then re-renders, re-centers the current node, and autosaves. It changes child order only — no node, flag, target, or position is altered.
 
 ### Start, Current, Fit
@@ -501,7 +496,7 @@ Draw and resignation are recorded as separate terminal child nodes. They do not 
 7. Preserve the parent and all existing branches.
 8. A result child cannot receive further moves.
 
-Result nodes have clear labels and styling in Tree Map, Card View, Goal View (when flagged/forked/target), move history, and the game-status line. Checkmate, stalemate, and draw positions likewise show their status ("Checkmate", "Stalemate", "Draw", "Check") in the game-status line.
+Result nodes have clear labels and styling in the Tree Map, move history, and the game-status line. Check/checkmate/stalemate/draw show the one shared status badge (red CHECK/CHECKMATE, amber STALEMATE, gray DRAW) in the banner, below the board, and on nodes.
 
 ---
 
@@ -581,7 +576,7 @@ The export must preserve every branch, not just the currently selected line.
 
 ## 14. PGN import and export
 
-PGN (Portable Game Notation) interchange is a required part of the finished game. It is separate from JSON: PGN describes chess games and variations for other chess tools, while the app's JSON format stores the full Chess the Infinity tree and its UI/game metadata. The top-bar order is **Import JSON, Export JSON, Import PGN, Export PGN**, then New Game and Theme.
+PGN (Portable Game Notation) interchange is a required part of the finished game. It is separate from JSON: PGN describes chess games and variations for other chess tools, while the app's JSON format stores the full Chess the Infinity tree and its UI/game metadata. The top-bar order is **Import JSON, Export JSON, Import PGN, Export PGN, Openings**, then New Game and Theme.
 
 ### Import: user experience
 
@@ -598,12 +593,12 @@ PGN (Portable Game Notation) interchange is a required part of the finished game
 - Support `SetUp "1"` + `FEN` roots (including Black-to-move roots), validating that the starting position has exactly one king per side.
 - Preserve move comments (before/after) and NAGs on their nodes. Handle headers, move numbers, result markers, `0-0` castling notation (normalized to `O-O` outside quoted tags/comments), BOMs, and `%` escape lines deliberately.
 - Preserve the recorded game result as metadata. A PGN game result is not confused with an agreed-draw or resignation action taken interactively.
-- Imported nodes follow the same invariants as manually created nodes and work in Tree Map (including playable node boards), Card View, Goal View, move history, flagging, target, navigation, saving, Promote, and computer play.
+- Imported nodes follow the same invariants as manually created nodes and work in Tree Map (including playable node boards), move history, flagging, target, navigation, saving, Promote, and computer play.
 - The user can branch from any imported position without modifying the imported line, export the imported tree to JSON and reimport it without losing branches or supported metadata, and export it back to PGN (below).
 
 ### Export PGN
 
-- **Export PGN** downloads the full tree as one PGN game (reference filename `chess-the-infinity.pgn`). Export failures show an error dialog rather than downloading a broken file.
+- **Export PGN** opens a dialog (like Import) with a read-only, pre-selected textarea and **Close / Copy / Download**; Copy uses the clipboard API with a select/execCommand fallback and flashes "Copied!"; Download saves `chess-the-infinity.pgn`. A mode row chooses **Full tree** (variations in parentheses), **Main line** (single line), or **Current branch** (root→current path, then first continuation to the branch end; sub-branches dropped) so branching games paste cleanly into ordinary chess apps. Copy/Download use the selected mode. Export failures show an error dialog rather than downloading a broken file.
 - The **main line** is the first move-child path (section 6) — the same line Forward follows and Promote redefines. Every other continuation is written as a parenthesized variation, recursively, so nested branches nest.
 - Move numbering is correct in all cases: White moves numbered, Black moves numbered with `...` at line starts, after variations, and after comments; black-to-move and non-standard roots number from the root FEN's move counter. SAN comes from stored move metadata, recomputed from the parent position if missing.
 - Headers: the Seven Tag Roster (Event, Site, Date, Round, White, Black, Result) comes from imported PGN metadata when present, with defaults otherwise (Event/Site "Chess the Infinity", today's date, Round "-", White/Black "?"); extra imported tags are preserved. A non-standard root adds `SetUp "1"` and `FEN` tags. Tag values are escaped; the game comment and per-move comments/NAGs are emitted (braces inside comments are stripped so they cannot break the format); movetext wraps at 80 columns.
@@ -677,8 +672,8 @@ The **Theme** button (top bar) opens an appearance dialog for supported visual a
 Use consistent in-app dialogs for:
 - Destructive confirmations (Delete Future, New Game, import replacement).
 - Draw/resignation confirmation.
-- Import success/failure, invalid input, PGN game choice, and paste-PGN entry.
-- Promotion choice.
+- Import success/failure, invalid input, PGN game choice, paste-PGN entry, PGN export (Copy/Download + mode), and the Openings picker.
+- Promotion choice (including premove promotion).
 - Settings, where appropriate.
 
 Dialogs pop instantly (no backdrop blur, section 4), have clear actions, keyboard/focus behavior, and cancellation semantics. Cancelling a confirmation must not partially mutate state. Clicking the backdrop cancels confirm-style dialogs. Avoid browser-native alerts/prompts, which would conflict with the app's visual consistency.
@@ -691,7 +686,7 @@ Whenever the current node changes, synchronize all relevant surfaces from the sa
 
 - Chess rules engine position.
 - Board pieces, orientation banner, and both turn pills.
-- Selected tree node and active path; selected card and card scroll position; goal entries and badges.
+- Selected tree node and active path; premove arrows/chips for the current queue.
 - Move history along the root-to-current path.
 - Check, checkmate, stalemate, draw, and recorded-result indicators.
 - Last-move highlighting (including computer-move squares).
@@ -700,7 +695,7 @@ Whenever the current node changes, synchronize all relevant surfaces from the sa
 - Imported-PGN details line (matchup/event/result, current node's comments/NAGs).
 - Save status.
 
-Selecting a terminal result child displays the same chessboard as its parent while also displaying the recorded result. A view switch must never change the selected node or position. Status text must not shift controls: engine status follows its buttons, turn pills and toggling labels have fixed/minimum widths, and no readout appears/disappears in a way that moves neighboring controls.
+Selecting a terminal result child displays the same chessboard as its parent while also displaying the recorded result. Status text must not shift controls: engine status follows its buttons, turn pills and toggling labels have fixed/minimum widths, and no readout appears/disappears in a way that moves neighboring controls.
 
 ---
 
@@ -710,13 +705,13 @@ These tests define required behavior. They are not claims that a particular impl
 
 ### A. Startup and basic chess
 - [ ] App initializes without an uncaught error when required dependencies load; first paint already shows the final tree transform (no reload zoom flash).
-- [ ] Starting position and piece placement are correct; top actions read Import JSON, Export JSON, Import PGN, Export PGN, New Game, Theme; no header tagline.
+- [ ] Starting position and piece placement are correct; top actions read Import JSON, Export JSON, Import PGN, Export PGN, Openings, New Game, Theme; pawn+infinity mark beside the title and as tab favicon; no header tagline.
 - [ ] Legal moves work by click and by drag (ghost, targets, drop outline, cancel cleanup); illegal moves do not alter the board or tree.
 - [ ] Piece selection and legal destination indicators work; clicking selected piece/invalid square/outside cancels.
 - [ ] Promotion works with all valid promotion choices; cancelling the chooser makes no move.
 - [ ] Castling and en passant work when legal.
-- [ ] Check, checkmate, stalemate, and draw states are reflected accurately in status text and node badges.
-- [ ] Right-click highlights/arrows work, renumber on removal, clear on left-click, and are not saved.
+- [ ] Check, checkmate, stalemate, and draw states show the identical status badge in banner, below board, and on nodes.
+- [ ] Shift+right-click highlights / Shift+right-drag annotation arrows work, renumber on removal, clear on left-click, and are not saved; plain right-drag queues premoves instead.
 - [ ] Keyboard: one Tab stop, arrows/Home/End follow the visual board (including flipped), Enter/Space select/move, Escape clears, focus outline visible and restored after re-renders.
 - [ ] Missing chess library produces a clear error rather than a blank app.
 
@@ -732,29 +727,30 @@ These tests define required behavior. They are not claims that a particular impl
 ### C. Tree Map and playable node boards
 - [ ] All branches are visible and selectable; selected node and active path are visually distinct; node labels/status/flag/target markers are legible.
 - [ ] Every non-terminal node board is playable by click and drag, including non-current nodes, through the shared pipeline (branching, replay reuse, promotion, illegal moves create nothing); terminal nodes are not playable.
-- [ ] Node/card/goal mini-boards face the side to move (black at bottom when Black to move), independent of main-board flip.
+- [ ] Node mini-boards face the side to move, show the gold last-move arrow, centered move label, and MAIN LINE badge top-right on main-line nodes; they face the side to move (black at bottom when Black to move), independent of main-board flip.
 - [ ] All four tree directions work; layout switching preserves selection and all branches.
 - [ ] Panning, smooth cursor-anchored wheel zoom (gentle, max 2.5×), −/+ zoom, Fit, Current, and Start work; reduced-motion makes transforms instant.
 - [ ] Selecting a node does not pan the tree accidentally; dragging a node piece does not pan; double-click zooms/centers the node; plain clicks keep zoom.
 - [ ] Fit uses consistent rendered bounds and does not push the tree off-screen.
-- [ ] Toolbar groups appear in order: Tree Map|Cards|Goal, Navigate (◀ Back, Forward ▶, Start, Current, Longest, Promote), Target, Flags, Layout; Layout group hidden in Card/Goal modes.
+- [ ] No view switch exists; toolbar groups appear in order Navigate (◀ Back, Forward ▶, Start, Current, Longest, Promote, ◀ Branch, Branch ▶, ▶ Replay), Target, Flags, Layout, with the premove bar underneath.
 
-### D. Card View and Goal View
-- [ ] Card View represents the same nodes and branches as Tree Map: current line first (extended along first children), alternate lines below by fork, each position once.
-- [ ] Selecting a card updates the main board and selected node; horizontal row browsing and vertical scrolling both work; selected-card centering/visibility works, including early cards.
-- [ ] Goal View lists fork (≥2 move children), flagged, and target nodes deduplicated with all badges, in tree order; current appears only if it qualifies; empty state explains how to create an entry; clicking jumps to the real node; tree unmodified.
-- [ ] Switching Card/Goal → Tree Map centers the selected node after render; switching views never changes game state; flagged/target cards are clearly marked.
+### D. Premove queue, Replay, branch navigation, and Openings
+- [ ] Right-drag on main board and on a node board queues into the same bar (numbered arrows + chips, draft arrow while dragging); repeating the same drag deletes that entry; chip click removes; Clear empties.
+- [ ] Both sides plays the queue; Vs computer alternates premoves with engine replies (including after the last premove); illegal premove stops with red failed chip, remainder kept, no bogus node; promotion picker for last-rank premoves, cancel queues nothing; queue cleared on New Game/import and never saved.
+- [ ] ▶ Replay advances along the first-move-child path, restarts from Start at the end, stops on navigation/move; ◀ Branch / Branch ▶ jump between branch points with correct disabled states.
+- [ ] Openings lists Najdorf, Italian, London, Caro-Kann, Queen's Gambit; each loads as a branching tree with expected counts after confirmation; Undo restores the prior tree.
+- [ ] Legacy saved view preference (Card/Goal) falls back to the Tree with no view switch shown.
 
 ### E. Navigation, main line, and Promote
 - [ ] Back follows the parent; Back at root does nothing; board ◀ and tree ◀ Back behave identically and land centered/zoomed.
 - [ ] Forward follows the first move-child (main line), falls back to a result child, does nothing at a leaf, and never jumps to a longer branch; board ▶ and tree Forward ▶ agree.
 - [ ] Longest starts at the root and reaches a deepest leaf regardless of current selection.
 - [ ] Start, Current, and Fit work without corrupting or hiding the tree; Current/Start/Longest center and zoom to the card.
-- [ ] Promote makes the current path the main line (child order at every fork), is disabled at root/already-main, and Forward + PGN export + Card View then follow the promoted line; promoting from a result node promotes its parent path.
+- [ ] Promote makes the current path the main line (child order at every fork), is disabled at root/already-main, and Forward + PGN export + Replay + MAIN LINE badges then follow the promoted line; promoting from a result node promotes its parent path.
 - [ ] Move history reflects the root-to-current path; chips jump; wheel over history scrolls it sideways and page scroll resumes at the ends; current chip revealed only when out of view.
 
 ### F. Flags and target
-- [ ] Flag/Unflag works; icon/highlight appears in Tree Map, Card View, and Goal View.
+- [ ] Flag/Unflag works; icon/highlight appears in the Tree Map.
 - [ ] Direct-jump list includes flags across branches in tree order with plain labels; ◀/▶ navigate in order and wrap; from an unflagged node, next starts at first flag and previous at last; no-flags state disables stepping.
 - [ ] Set/Clear Target, Go, and ◀/▶ stepping work along the ancestor path; off-path stepping rejoins via the divergence point; step buttons disable at path ends; no verbose progress readout.
 - [ ] Target is marked in all views, persists through reload and JSON export/import, and clears on branch deletion, New Game, and PGN import; stale target IDs in old saves are dropped; legacy `pinnedId` saves load with the pin ignored.
@@ -766,7 +762,7 @@ These tests define required behavior. They are not claims that a particular impl
 - [ ] Delete Future removes all descendants only after confirmation, preserves selected node/ancestors, and clears a deleted target; cancelling leaves the tree intact.
 - [ ] New Game resets tree/target/metadata/orientation/layout only after confirmation; cancelling leaves the tree intact; appearance preferences survive.
 - [ ] ↩ Undo / ↪ Redo and Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Ctrl/Cmd+Y step through moves (manual + computer), Delete Future, resign/draw, flag, target, Promote, New Game, and imports; a new action clears redo; history caps at 50.
-- [ ] Navigation, view switching, zoom, flip, and theme changes are not recorded; shortcuts are ignored while typing or with a dialog open; undo/redo pause the computer and autosave the restored state.
+- [ ] Navigation, zoom, flip, and theme changes are not recorded; shortcuts are ignored while typing or with a dialog open; undo/redo pause the computer and autosave the restored state.
 
 ### H. Persistence, JSON, offline, and versioning
 - [ ] Autosave occurs after all meaningful persisted changes; reload restores tree, selected node, flags, target, results, PGN metadata, and supported UI state, positioned instantly with no zoom flash.
@@ -782,8 +778,8 @@ These tests define required behavior. They are not claims that a particular impl
 - [ ] Headers, game comment, move comments, and NAGs are preserved and displayed; summary counts pluralize correctly.
 - [ ] Variations, including nested variations, become branches; SetUp/FEN roots (including Black to move) import; `0-0` castling is accepted; unsupported variants are rejected clearly.
 - [ ] Multiple-game PGNs offer a chooser; a malformed game is reported by number and other games remain importable; malformed single-game PGN reports a useful error and does not destroy the current game.
-- [ ] Imported positions work with navigation, all three views, playable node boards, flags, target, Promote, and engine play; branching from an imported node does not alter the imported line.
-- [ ] Export PGN writes the main line with recursive parenthesized variations, correct numbering (including black-to-move roots and after variations/comments), preserved headers/comments/NAGs, SetUp/FEN for non-standard roots, and 80-column wrapping.
+- [ ] Imported positions work with navigation, playable node boards, flags, target, Promote, and engine play; branching from an imported node does not alter the imported line.
+- [ ] Export PGN dialog shows the PGN with Copy/Download and Full tree / Main line / Current branch modes; Full tree writes the main line with recursive parenthesized variations, correct numbering (including black-to-move roots and after variations/comments), preserved headers/comments/NAGs, SetUp/FEN for non-standard roots, and 80-column wrapping.
 - [ ] Export result precedence holds (main-line result node → checkmate → imported Result tag → stalemate/draw → `*`); variation-ending resign/draw is a comment, not a result token.
 - [ ] Export → paste-import round-trips the branching structure; exporting the imported tree to JSON and reimporting preserves structure and supported metadata.
 
@@ -812,7 +808,7 @@ The builder may choose the internal coding order, but the finished app must meet
 1. Core chessboard, rules-library integration, and the node/tree data model (including replay reuse and main-line definition).
 2. Branching moves, navigation (Back/Forward/Longest), move history, and terminal result children.
 3. Tree Map with playable node boards, layout directions, pan/smooth zoom, and focus framing.
-4. Card View and Goal View with selection synchronization and centering.
+4. Premove queue, Replay, branch-point navigation, and Openings picker.
 5. Flags, flag navigation, and target position with path stepping.
 6. Autosave, JSON import/export with validation/repair, and backward compatibility.
 7. General Undo/Redo snapshots across all mutating actions.
@@ -834,7 +830,8 @@ These concepts may be interesting future additions, but they are **not required 
 - White/Black filtering of tree nodes.
 - A pinned/home position separate from the target (deliberately removed; the target supersedes it).
 - Viewport virtualization for very large trees (the documented future performance fix; see section 3).
-- Goal-driven exploration toward a desired board position or chess objective beyond the Goal View, target stepping, and navigation defined here.
+- Goal-driven exploration toward a desired board position or chess objective beyond target stepping and navigation defined here.
+- Card View / Goal View re-creation (removed 2026-12-15; only if the user asks again).
 
 Do not build these features preemptively at the expense of the required game. The user may choose to promote any idea into the required scope later.
 
@@ -844,12 +841,12 @@ Do not build these features preemptively at the expense of the required game. Th
 
 The reconstruction is complete when:
 
-1. The app runs as a usable browser game, not a mock-up, at the behavior level of v1.43.1.
+1. The app runs as a usable browser game, not a mock-up, at the behavior level of v1.52.5.
 2. Standard chess play (click, drag, keyboard, node boards) and every required history/navigation feature work.
-3. Tree Map, Card View, and Goal View remain synchronized representations of the same branching history, with flags, target, main line/Promote, and Undo/Redo behaving as specified.
+3. The Tree Map (only view), premove queue, Replay/branch navigation, Openings, flags, target, main line/Promote, and Undo/Redo behave as specified.
 4. Branches, flags, target, results, and imported lines are preserved correctly; replaying a move never duplicates a branch.
 5. Save/reload, JSON export/import, and offline caching with safe updates work reliably.
-6. PGN import (file and paste) creates a navigable tree from variations and multiple games deliberately, and PGN export writes the full tree back out with variations and round-trips.
+6. PGN import (file and paste) creates a navigable tree from variations and multiple games deliberately, and the PGN export dialog (Copy/Download; Full tree/Main line/Current branch) writes the tree back out and round-trips.
 7. A real computer engine provides adjustable-strength play as White, Black, or Both Sides, plus suggestions, without compromising manual control or branch preservation.
 8. The automated test suite passes (and runs in CI), the acceptance tests have been exercised as far as the environment permits, and untested items are clearly identified.
 9. The builder provides the complete runnable artifact and a concise, honest test report.

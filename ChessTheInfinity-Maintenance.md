@@ -1,9 +1,9 @@
 # Chess the Infinity
-## Maintenance Document v1.8.1
+## Maintenance Document v1.9.0
 
-- **Document version:** 1.8.1
-- **Current accepted local application:** 1.34.3
-- **Current candidate application:** 1.40.0 in `index.html` (smooth animated scroll zoom, regrouped tree toolbar; drag ghost/stress results merged in v1.39.2)
+- **Document version:** 1.9.0
+- **Current accepted local application:** 1.52.5
+- **Current candidate application:** 1.52.5 in `index.html` (Tree-only app; premove queue, Openings picker, Replay/branch navigation, pawn+infinity favicon/header mark). GitHub Pages serves the current build; the kieramoon.com copy is intentionally older (v1.34.5) and unsynced.
 - **Prior baseline:** 1.32.0, recoverable from commit `a4929e6`.
 - **Current implementation filename:** `index.html`
 - **Current source:** [index.html](./index.html)
@@ -26,7 +26,7 @@ The defining feature is the freedom to explore alternate move histories while pr
 ### 2.1 Current code
 
 - The browser interface lives in `index.html`. Pure tree identity/import/FEN helpers live in `tree-utils.js`; PGN conversion, the offline worker, and the pinned third-party scripts are sibling files and assets.
-- Card View puts the selected line first and centers the current position where space permits. The left edge starts at the first card. Alternate lines appear below, closest forks first, with the move at each fork shown in the heading. Each position appears once. The mini-boards mark the move and follow the main board orientation.
+- The Tree is the only view (Card View and Goal View were removed 2026-12-15; their keepers — premove queue, Replay, branch-point buttons — live in the Tree). Every node is a playable board facing the side to move, with a gold last-move arrow; main-line nodes carry a MAIN LINE badge in the top-right corner and the move label stays centered.
 - Node flagging is implemented: each node can be flagged/unflagged, with tree-order flag navigation and a direct-jump flag list.
 - Uses the bundled `vendor/chess.js` 0.10.3 for chess rules and position validation.
 - On narrow or short viewports, the board and tree stack vertically and the page scrolls. The board stays square and the tree has dedicated zoom buttons in the stacked layout.
@@ -35,7 +35,7 @@ The defining feature is the freedom to explore alternate move histories while pr
 - PGN Parser 1.4.19 reads local game files. A multi-game file offers a picker, and the selected game replaces the tree only after a legal replay and confirmation. Nested variations become branches. The import stores supported headers, results, comments, and numeric annotations. Advanced clock and drawing annotations may be omitted.
 - Tree, board, dialogs, appearance controls, and persistence logic live in the HTML file. Replaying the same legal move from the same parent selects the existing child (promotion piece included in move identity) instead of duplicating that branch; result children are never treated as move continuations.
 - The main board is keyboard-operable: one roving Tab stop, arrow-key movement that follows visual orientation, Enter/Space activation, Escape to clear selection, accessible square labels, and focus restoration across board rerenders.
-- Mini-board/status rendering caches FEN-derived position data (not themed DOM) in a bounded cache, avoiding a new Chess object for every node/card on every render.
+- Mini-board/status rendering caches FEN-derived position data (not themed DOM) in a bounded cache, avoiding a new Chess object for every node on every render.
 - Node regression tests live in `tests/` and run in GitHub Actions via `.github/workflows/test.yml`; run them locally with `npm test`.
 - Game state is autosaved in browser `localStorage`; appearance settings use a separate local-storage key.
 - JSON export downloads a complete Chess the Infinity tree. JSON import validates the tree and asks before replacing the current game.
@@ -99,18 +99,17 @@ The validator checks the format identifier, node IDs and FENs, root and current 
 
 ### 2.4 Current tree and navigation behavior found in source
 
-- A tree panel renders nodes and connecting lines.
-- Node styling distinguishes the side to move; selected nodes receive strong visual emphasis.
-- Selecting a node navigates to that stored position.
-- Tree panning, mouse-wheel zoom, Fit Tree, Current Position, and multiple tree directions exist.
-- Back moves to the parent. Forward chooses a child using the deepest-continuation behavior. Longest Path is a separate root-to-leaf navigation action.
-- Tree-side Back and Forward buttons are present.
-- Existing controls include New Game, Delete Future, JSON Import/Export, board flip and Auto Flip, move history, and appearance settings.
-- The board uses chess.js to validate and apply legal moves.
-- The separate JSON and PGN actions both validate before replacing the current tree.
-- The code includes shared themed dialogs for alerts, confirmations, and text prompts, plus a custom four-piece promotion chooser.
-- No browser-native `alert()`, `confirm()`, or `prompt()` calls remain in the inspected source.
-- Appearance settings are separate from the game-tree save. Color presets must not be reintroduced into the user-facing appearance workflow.
+- A tree panel renders playable node boards and connecting lines; node styling distinguishes the side to move and the current node. One consistent red CHECK/CHECKMATE status badge (amber stalemate, gray draw) is used in the banner, below the board, and on nodes.
+- Selecting a node navigates to that stored position. Tree panning, smooth cursor-anchored wheel zoom, Fit, Current, and four layout directions exist; initial positioning is instant (no reload zoom flash).
+- Back moves to the parent. Forward follows the main line (first move-child). Longest, Start, Current, Promote to Main Line, ◀ Branch / Branch ▶ (jump between branch points), and ▶ Replay (watch a line play out) are in the Navigate group.
+- Target progression: Set/Clear Target, Go, and ◀/▶ stepping along the target ancestor path (off-path steps rejoin via the divergence point). No target emoji; no progress readout.
+- Premove queue: right-drag on the main board or any node board queues a move (numbered purple arrows + chips in the bar under the toolbar); repeating the same right-drag deletes that arrow/entry; promotion uses the normal piece picker; modes are Both sides and Vs computer; an illegal premove stops playback and highlights the failed chip. Shift+right-drag draws annotation arrows instead (repeat deletes; left-click clears).
+- Openings picker loads known variations as branching trees (Sicilian Najdorf, Italian Game, London System, Caro-Kann, Queen's Gambit) through the PGN import pipeline; Undo restores the prior tree.
+- General Undo/Redo covers mutating actions (moves, Delete Future, resign/draw, flag, target, Promote, New Game, imports, Openings load); navigation/zoom/flip/theme are not recorded.
+- Computer modes: Manual, plays White, plays Black, plays Both Sides (spectator, paced ≥1.5s/move, Pause discards in-flight moves, navigation pauses, manual takeover while paused).
+- PGN import by file or paste (variations become branches); Export PGN dialog with Copy/Download and Full tree / Main line / Current branch modes. JSON import/export kept (preserves flags, target, current node, flip/layout).
+- Pawn+infinity favicon (`favicon.svg`, also cached offline) and the same mark beside the header title. README embeds a demo MP4 of the actual app.
+- Shared themed dialogs (no native alert/confirm/prompt), dialogs pop instantly with no backdrop blur; appearance settings separate from the game save.
 
 ## 3. Verified Status and Confidence
 
@@ -201,10 +200,9 @@ Difficulty is a planning estimate relative to the app. Scale: 1 easy, 2 manageab
 
 | Feature | Estimated difficulty | Main work and risks |
 |---|---:|---|
-| Playable chessboard nodes in Tree View | 3–4/5 | Render full graphical chess pieces inside each position node; allow direct legal moves from any nonterminal node, preserving existing branches, navigation, and shared game state. See the proposed design and acceptance checks in section 9. |
-| Goal view: branch starts and flagged nodes | 2–3/5 | Add a focused view/filter that shows only branch-start nodes and flagged nodes, to help the user review important alternatives for a goal. A node that is both a branch start and flagged should not appear as a confusing duplicate. Selecting a result must select the actual node and update the playable board. Define whether the view combines both categories by default and how it handles the root/current node. |
-| Last-known target position and progression toward it | 3–4/5 | Implemented in candidate v1.38.0: 🎯 Set/Clear Target, Go to Target, ◀ Toward Start / Toward Target ▶ stepping along the target ancestor path (off-path steps first return to the divergence point), progress readout, target marked in Tree/Card/Goal, optional `targetId` persisted in format v1 and dropped when stale/deleted. |
-| Computer vs. computer (spectator play) | 2–3/5 | Implemented in candidate v1.39.0: **Computer plays Both Sides** in the existing mode select; the bundled engine alternates sides at the selected difficulty (one shared difficulty, not independent per side), moves are paced, pause/resume and manual takeover are supported, the branching tree/camera tracking are retained, and play stops at terminal positions. No online multiplayer service is needed. |
+| Viewport virtualization | 3–4/5 | Next planned work. Large trees still render every node board: full re-render measured ~0.23s / 0.51s / 1.0s at 100 / 300 / 600 nodes (~1.7ms/node, jsdom). Render mini-boards only for visible/nearby nodes while keeping pan/zoom/Fit transform-only and node play/drag/premove behavior identical. |
+
+Shipped since the earlier queue was written: playable node boards, target progression, computer-vs-computer, PGN export dialog + modes, general Undo/Redo, Promote to Main Line, premove queue, Replay, branch-point navigation, Openings picker, consistent status badges, favicon/header mark. Card View and Goal View shipped, were experimented with, and were removed 2026-12-15 (historical only; do not re-add without the user asking). White/Black node filtering and online multiplayer were dropped by the user 2026-12-15.
 
 ### Relative comparison with the other app concepts
 
@@ -216,15 +214,8 @@ These are qualitative comparisons based on the described designs, not a full sou
 
 ## 8. Proposed Work Order
 
-Do not implement this list without a design pass for the selected feature. Recommended order:
-
-1. **Goal view** showing only branch starts and flagged nodes. (Shipped v1.36.0, with pinned position.)
-2. **Target position and progression navigation.** (Candidate v1.38.0.)
-3. **Computer vs. computer** as an optional fun spectator feature. (Candidate v1.39.0.)
-
-White/Black node-tree filtering and online multiplayer were dropped from the queue by the user on 2026-12-15 (filtering was “just a strange idea”; multiplayer not wanted).
-
-The user may reorder, defer, or cancel any feature. “Finished” means finished to the scope the user chooses, not that every possible feature must be built.
+1. **Viewport virtualization** for large trees (above), when the user wants it or sluggishness is reported.
+2. Otherwise the queue is empty; new work starts from user direction. "Finished" means finished to the scope the user chooses.
 
 ## 9. Acceptance Tests for Future Changes
 
@@ -247,7 +238,7 @@ Additional feature-specific acceptance tests:
 - Render a full 8×8 board from each node's stored FEN, using the application's existing piece renderer/theme where practical. Keep move notation or Start below the board, subtle rounded node frames, visible connecting lines, and a distinguishable selected-node glow. Preserve flags and terminal-result indicators.
 - Allow click/tap and drag-and-drop moves directly within any nonterminal board node, including earlier positions and alternate branches. In manual play, either side can be played according to the position's side to move.
 - Validate from the source node's position using the existing chess.js rules and shared move/branch pipeline; preserve the original node. A new legal continuation creates a child; replaying the same move from the same parent selects the existing child (including promotion identity). Illegal/canceled moves do not create nodes. Preserve all other branches.
-- Synchronize active node, main board, history, Card View, persistence and engine state. Follow the newly active node at the current zoom. Keep the main board available; any later layout changes are separate decisions.
+- Synchronize active node, main board, history, persistence and engine state. Follow the newly active node at the current zoom. Keep the main board available; any later layout changes are separate decisions.
 - Keep canvas panning/zoom distinct from piece dragging and selection. Preserve accessible touch/click interaction; at small zoom levels, refine how board play remains usable without accidental gestures. Preserve terminal-position behavior, promotion, orientation, and existing engine navigation/cancellation rules.
 - Explore node board size, spacing, rounded borders, selected-node emphasis, connector curvature and optional dotted canvas through shared theme properties or a reversible preview. Reuse existing visual conventions and avoid forcing the Muse look on every theme.
 
@@ -257,80 +248,39 @@ Additional feature-specific acceptance tests:
 - Every visible board node renders the correct position with graphical pieces and clear move labels.
 - Play a legal move directly from the root, then return and play a different move; both child branches survive. Replay an existing continuation and verify no duplicate is created.
 - Verify moves from non-current nodes, both sides in manual mode, promotion, castling, en passant, invalid/canceled drops, and terminal nodes.
-- Verify synchronized main board, history, flags, Card View, autosave and JSON round-trip; no changes to the saved tree schema are required by this proposal.
+- Verify synchronized main board, history, flags, autosave and JSON round-trip; no changes to the saved tree schema are required by this proposal.
 - Verify pan/zoom, auto-follow, orientation, touch/keyboard usability and performance on representative larger trees. Refine density and interaction thresholds before implementation.
 - Status: implemented in candidate v1.37.0. Tree nodes render full 8×8 boards (184px in 204×268 nodes as of the v1.37.1 candidate, up from 128px; graphical glyphs, orientation faces the side to move as of v1.37.2 (black-to-move nodes show black at the bottom), last-move highlight, flag/result indicators preserved (pin indicator removed in v1.38.1)) with enlarged node spacing for all four layouts. Click/tap select-and-move and pointer drag both play directly on any nonterminal node board; selecting/playing first makes that node current without recentering (pausing the computer like other navigation), then routes through the shared attemptMove/commitMove pipeline, so replay reuses the existing child, promotion uses the existing dialog, and illegal/canceled moves create nothing. Terminal/result nodes are not playable. Node boards add no tab stops; the node itself stays focusable (Enter/Space selects it) and main-board keyboard play remains the accessible move path. Verification: Node tests plus a jsdom DOM harness (boards render, click-move, replay reuse, branching, non-current play, illegal move creates nothing, main board sync). Real-browser, touch, drag feel, and large-tree performance (64 DOM cells per node, no virtualization) remain unverified.
 
-### Earlier Card View proposal: alternate rows above and below
+### Premove queue, Replay, and branch navigation (current)
 
-The current Card View works as an alternate representation of the game tree, but its existing layout is difficult to navigate when many branches are present. The proposed redesign keeps the existing card and node model while changing how the visible branch neighborhood is arranged.
+- Right-drag on the main board and on a node board each queue into the same bar; numbered purple arrows show on the main board and current node, with a draft arrow while dragging.
+- Repeating the same right-drag deletes that arrow/queue entry instead of duplicating it. Chips can be clicked to remove an entry; Clear empties the queue.
+- Both sides plays the queue through the shared move pipeline; Vs computer alternates premoves with engine replies. An illegal premove stops, highlights the failed chip, keeps the remainder, and creates no node. Promotion premoves use the normal Q/R/B/N picker; cancelling queues nothing.
+- Shift+right-drag still draws annotation arrows (repeat deletes, left-click clears); plain right-drag never creates annotations.
+- ▶ Replay advances along the first-move-child path (result child at the end), restarts from Start at the end, and stops on navigation/move. ◀ Branch / Branch ▶ jump to the previous/next branch point with correct disabled states.
 
-**Core layout**
+### Openings picker (current)
 
-- The currently selected node is the visual center of the layout.
-- The current branch is shown as one horizontal card sequence through the center. Its previous and next nodes appear to the left and right of the selected card, respectively.
-- Other branches that diverge from the current position are shown in separate horizontal carousel rows above and below the current-branch row.
-- Each alternate-branch row scrolls horizontally and independently, like a Netflix carousel. The rows are vertically arranged around the current branch.
-- Left/right navigation belongs to the current branch. The rows above and below are for browsing alternate branches, not additional directions of travel along the current branch.
-- The exact distribution and ordering of alternate branches above versus below can be refined during design. The essential distinction is that the current branch occupies the center row, while other branch continuations occupy separate rows.
-- The selected card remains identifiable as the current position. Selecting a card navigates to that actual node in the existing tree.
+- Openings lists Sicilian Najdorf, Italian Game, London System, Caro-Kann, and Queen's Gambit; each loads as a playable branching tree via the PGN pipeline after confirmation, and Undo restores the prior tree.
+- Preset PGN variations must immediately follow the move they replace; verify each preset imports with expected position/variation counts.
 
-**Behavior and boundaries**
+### Status badges and branding (current)
 
-- This is a presentation and navigation redesign, not a change to the underlying chess tree, move rules, or save format.
-- Cards continue to represent existing nodes. Do not create duplicate nodes or flatten separate branches into a single sequence.
-- Browsing an alternate branch must preserve its actual parent/child relationships. Selecting a different node updates the current position and re-centers/reorganizes the visible branch neighborhood around that selection.
-- Each alternate row has its own horizontal scroll state so browsing one branch does not move the other rows.
-- Vertical movement is for reaching the rows above and below; horizontal movement within a row browses that row's branch.
-- Preserve the main board, tree model, flags, move history, persistence, and existing selection synchronization.
-- The existing Tree View remains available and unchanged in purpose. Switching views must not change the selected chess position or mutate the tree.
-- Reuse existing card rendering, selection, and node-navigation logic where practical. Do not rebuild the chess engine or tree data model to implement this layout.
-
-**Design details to resolve before implementation**
-
-- Define precisely which alternate branches appear above and below when the selected node has multiple sibling continuations or when a branch diverges at an ancestor rather than directly at the selected node.
-- Define the ordering of branch rows and the initial scroll/centering behavior when selecting a node or switching views.
-- Decide how to represent long branches, nested variations, terminal result nodes, and rows with no additional cards.
-- Ensure the current branch remains visually distinct from alternate branches without relying on color alone.
-- Determine responsive behavior and keyboard/accessibility navigation for independently scrollable rows.
-
-**Acceptance checks for the proposed redesign**
-
-- The selected node appears in the center current-branch row, with its previous and next nodes positioned to the left and right when they exist.
-- Alternate continuations are displayed in separate rows above and below the current branch.
-- Each alternate row scrolls horizontally and independently; scrolling one row does not move the other rows.
-- The current branch's left/right sequence remains distinct from alternate-branch browsing.
-- Selecting any card selects the corresponding existing node and updates the main playable board, move history, flags, and navigation state.
-- Selecting a node in an alternate branch reorganizes the layout around the newly selected node without changing the underlying tree.
-- All branches remain reachable, including nested variations and long continuations.
-- No node is duplicated, lost, or reparented by changing the view or scrolling.
-- Switching between Card View and Tree View preserves the selected node and game state.
-- The layout remains usable with many branches and at narrower supported viewport widths.
-
-### Card View and Card-to-Tree Focus
-- Card View displays the same nodes and branch relationships as the existing tree; it does not create duplicate nodes or alter chess logic.
-- Each card renders the actual position and clearly shows whose turn it is.
-- Horizontal carousels use left/right arrows; alternate branches are represented in separate rows.
-- The view uses whole-view vertical scrolling and remains uncluttered when several branches exist.
-- Selecting a card selects that node in the existing tree model and updates the main playable board.
-- Switching from Card View to Tree View resets native viewport scroll offsets, restores the transformed tree canvas, and centers the selected node after the viewport has updated.
-- Switching views does not change the selected chess position, and returning to Card View retains existing card-centering behavior.
-- Historical verification: the user confirmed that selected-node centering worked in v1.31.12; this behavior is carried forward in the current v1.32.0 source.
+- CHECK/CHECKMATE use one identical red badge in the banner, below the board, and on tree nodes; stalemate amber, draw gray; turn pills stay plain WHITE/BLACK TO MOVE.
+- Tab favicon and header mark are the pawn+infinity `favicon.svg`; node move labels stay centered with MAIN LINE badge top-right; gold last-move arrow on every node board.
 
 ### Node flags (implemented in v1.32.0)
 - The user can flag and unflag the currently selected node.
-- Flagged nodes show a flag icon and distinct highlight in both Tree View and Card View.
+- Flagged nodes show a flag icon and distinct highlight in the Tree.
 - The flag list includes flagged nodes across all branches in tree traversal order and allows direct navigation.
 - Previous Flag and Next Flag follow the same tree order and wrap at either end. If the current node is not flagged, Next starts at the first flag and Previous starts at the last flag.
 - Flag state is optional node metadata, does not change chess position or branch relationships, and defaults to unflagged for older JSON saves.
 - Flags are carried through save/reload and JSON export/import. The user reports v1.32.0 works pretty well; exhaustive edge-case testing remains outstanding.
 
-### Goal view: branch starts and flagged nodes
-- The view includes branch-start nodes and flagged nodes according to the finalized filter behavior.
-- A node matching both criteria appears only once, with both properties still discernible.
-- Selecting a result selects the actual node and updates the playable board.
-- The view does not modify or prune the underlying tree.
-- Empty results, root behavior, and the active node are handled clearly.
+### Removed views (historical)
+
+- Card View and Goal View were removed 2026-12-15. There is no view switch; a saved legacy view preference falls back to the Tree. Do not add Card/Goal requirements back without the user asking.
 
 ### PGN import
 - A basic legal game imports to a valid chain of nodes.
@@ -345,7 +295,7 @@ The current Card View works as an alternate representation of the game tree, but
 - Back/forward progression follows the target's ancestor path, with defined behavior for branches and jumps.
 - Deleted or unreachable targets are handled safely.
 - Existing navigation controls retain their documented behavior.
-- Status: implemented in candidate v1.38.0. 🎯 Set Target marks the current node (re-targets from elsewhere, toggles off on the target); Go to Target jumps; Toward Target steps to the next node on the target's ancestor path, or first returns to the divergence point (lowest common ancestor) when current is off-path; Toward Start steps to the previous path node, or the parent when off-path. Step buttons disable at the start/target ends. A progress readout shows "Target: P<n> · <move> — step k of N", "target reached", or "off target path (joins at …)". The target carries a dashed orange outline + 🎯 TARGET in Tree View, a 🎯 Target badge in Card View, and is always included (deduped) in Goal View. Optional `targetId` persists in autosave/JSON format v1, is dropped when stale on import, and clears when its branch is deleted or on New Game/PGN import. Pure helpers `pathToNode`/`targetProgress`/`targetStep`/`validTargetId` in `tree-utils.js` with Node tests; jsdom harness verified stepping, off-path join, Goal inclusion, autosave, and clearing.
+- Status: implemented v1.38.0, current form: Set/Clear Target (no emoji), Go, ◀/▶ stepping along the target ancestor path (off-path steps rejoin via the divergence point), no progress readout, target marked on its node; optional `targetId` persists in autosave/JSON format v1, dropped when stale, cleared on branch deletion/New Game/PGN import.
 
 ### Computer opponent
 - Engine loading failures are reported without breaking manual play.
@@ -363,59 +313,16 @@ The current Card View works as an alternate representation of the game tree, but
 
 ## 10. Master Document Milestones
 
-When the user declares the app complete to the desired scope:
-1. Freeze the latest accepted code version.
-2. Update the maintenance document with accurate final behavior and test status.
-3. Create a master document from the verified code and latest maintenance document.
-4. Give the master document its own major milestone version (for example, Master 1.0), independent of code SemVer and maintenance-document version.
-5. Test the master document in a fresh LLM session and compare the recreated app's behavior and architecture against the source. Document meaningful differences.
-6. Future work starts from the latest accepted code plus maintenance document. A new master milestone is created only when the user chooses a new feature-complete checkpoint.
-
----
-
-### Board interaction candidate — v1.35.0
-
-- Tree View centers the new current node after a successful player or computer move while preserving zoom. Card View retains its existing active-card reveal.
-- Left-click selection toggles on the same square; invalid destinations or clicks outside the board clear selection. Selecting another friendly piece remains supported.
-- Drag-and-drop uses pointer events and the existing legal destinations and promotion/move path. Invalid drops and canceled gestures restore the piece without changing the position.
-- Right-click toggles a transient square highlight; right-drag retains numbered arrows. Left-click on the board and position changes clear annotations. No changes to chess rules, tree schema or saved JSON.
-- Offline cache version advances to v1.35.0.
-- Prior isolated Chromium checks of the candidate passed selection, outside click, square highlights, arrows, invalid drop and legal drop. Full app runtime, camera tracking, engine moves, promotion, flipped boards, mobile, import/export and offline reload still require verification. The accepted baseline is unchanged.
-
-### Responsive main-board piece sizing — v1.34.5 candidate
-
-- Main-board glyphs now use `10.5cqmin` relative to the existing size-contained square board (84% of a square's side), replacing the viewport-based 22–58px clamp. Mini-board and promotion sizing remain unchanged.
-- Standalone offline cache version advances to v1.34.5 to avoid retaining the previous HTML.
-- Source check: exact scoped CSS and version substitutions inspected. Browser resize, promotion, and offline reload checks not run in this GitHub-only editing session. Verify narrow, wide, and short windows and the embedded view before acceptance. The prior accepted baseline above is unchanged.
-
-### Tree integrity, keyboard access, and tests — v1.35.2 (merged)
-
-- `tree-utils.js` contains pure helpers shared by the browser app and Node tests: move identity/existing-child lookup, safe `nextId`, ply normalization, and FEN piece-placement parsing.
-- Replaying an existing legal continuation selects that child and preserves descendants, flags, annotations, and result children. A different promotion piece remains a different child.
-- JSON/localStorage import repairs malformed or colliding `nextId` values and derives ply from tree shape without changing save format v1.
-- Main-board squares expose button semantics and labels, use a roving tabindex, support visual arrow-key navigation plus Enter/Space/Escape, show visible focus, and restore focus after rerenders.
-- Tree/Card rendering reuses bounded FEN-derived position/status cache entries; orientation and theme are still applied at DOM render time.
-- `tests/` plus `.github/workflows/test.yml` provide reproducible Node regression tests and CI. Offline cache includes `tree-utils.js` and advances to v1.35.2.
-- Verification: Node tests, syntax checks, and jsdom DOM checks recorded in section 3; merged to `main`, deployed to GitHub Pages, CI green, and real-browser acceptance passed (duplicate-move reuse, branching, keyboard play, Tree/Card agreement). That check spotted the board label numbering positions from ply instead of ply+1, fixed in v1.35.3.
+- Master 2.0 froze v1.43.1 (2026-12-15). **Master 3.0** in `ChessTheInfinity-Milestone.md` supersedes it, freezing **v1.52.5**: Tree-only app with premove queue, Openings, Replay/branch navigation, status badges, export modes, and favicon/header mark. Card/Goal appear there only as removed/historical.
+- Optional next step carried over: test the master document in a fresh LLM session and compare the recreation.
 
 ## Current Status
 
-- **Maintenance document:** v1.8.1 (stored at the stable path `ChessTheInfinity-Maintenance.md`; older revisions remain in Git history, not as separate files).
-- **Current accepted application:** v1.43.1, deployed on GitHub Pages. Frozen 2026-12-15 as the milestone checkpoint; `ChessTheInfinity-Milestone.md` updated to match (Master milestone for v1.43.1).
-- **Latest change:** v1.52.5 candidate: header brand uses favicon mark. Previously v1.52.4 candidate: pawn+infinity favicon (favicon.svg). Previously v1.52.3 candidate: repeating a premove right-drag deletes that arrow/queue entry. Previously v1.52.2 candidate: spacing between node move label and MAIN LINE badge. Previously v1.52.1 candidate: tree nodes show gold last-move arrow + MAIN LINE badge (from Cards). Previously v1.52.0 candidate: Goal View removed; premove arrows (draft + queued) show on tree node boards. Previously v1.51.2 candidate: version/cache labels corrected (parallel branches had left them at v1.49.1, incl. service-worker cache name). v1.51.1: main-board right-drag premoves. v1.51.0: Card View removed, queue/Replay/branch in Tree. v1.50.1: card scroll restore. v1.50.0: Openings library. Previously v1.49.1 candidate: one shared status-badge component for CHECK/CHECKMATE/STALEMATE/DRAW everywhere (banner, below board, cards, Goal, tree nodes, branch minis); turn pills stay plain. Previously v1.49.0 candidate: CHECK/CHECKMATE (and stalemate/draw) shown on main-board pills, hero pill, and card badges/footers; cards bigger (hero 330px, neighbors 240px), track fills panel so scrollbar sits at bottom. Previously v1.48.0 candidate: view mode persists across refresh; Cards branch-point nav (◀ Branch / Branch ▶), branch alternatives as small preview cards, MAIN LINE badge + header Main line/Branch, green timeline panel removed, premove promotion picker (no forced queen). Previously v1.47.1 candidate: Card View scroll/nav fixes — wheel anywhere over Cards scrolls strip sideways (scroll-snap removed, it fought wheel), drag empty strip to pan, no vertical scrollbar, small end padding (first/last flush, no void), header ◀ ▶ step selected card prev/next. Previously v1.47.0 candidate: hero Cards — current timeline card 300px, neighbors 220px (vw-capped on small screens), active card always centered (first/last may center; manual scroll clamps there), strip vertically centered, rank/file coordinates on card boards (orientation-aware, hidden under 140px), hero footer pill "WHITE/BLACK TO MOVE · WHITE/BLACK AT BOTTOM". Previously v1.46.0 candidate: Card View watch-and-branch + premoves — bigger timeline cards (190px, current pops, neighbors dim), playable card mini-boards (click/drag, shared pipeline), last-move arrows, Replay/Pause auto-advance, and a right-drag premove queue (Both sides plays a whole queued game; Vs computer interleaves engine replies; illegal premove stops and highlights; promotion defaults to queen; queue transient, cleared on New Game/import). Previously: v1.45.0 rebuilds Card View as a single Timeline (root → current → end of branch, 150px cards, bounded scroll, wheel-horizontal) with "also 1... c5" branch chips under fork cards that switch the timeline onto that branch; Alternate-lines rows removed. v1.44.2 removed the target emoji and bounded card scrolling; v1.44.0 added PGN export modes (Full tree/Main line/Current branch); v1.43.2 Export PGN copy/download dialog. Previously v1.43.1 reorders top actions to Import JSON, Export JSON, Import PGN, Export PGN. Previously v1.43.0 in [index.html](./index.html): Export PGN (headers from imported metadata or defaults, first-child main line, recursive parenthesized variations, comments/NAGs, SetUp/FEN for non-standard roots, result from result node/checkmate/metadata; variation resignations recorded as comments since result tokens are only valid at game end; round-trip tested), paste-PGN import (Import PGN dialog offers Upload file or paste textarea, shared importPgnText pipeline), Promote to Main Line (Promote button in the tree Navigate group, disabled at root or when the current path already is the first move-child path; reorders children at every fork on the current path so PGN export and Forward — now following the first move-child instead of the deepest continuation — use the promoted line; result children never count as main-line continuations; recorded in undo history), and general Undo/Redo (↩ Undo / ↪ Redo buttons in the board-footer toolbar plus Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y; full-state snapshots capped at 50 taken before each mutating action — moves incl. computer moves, Delete Future, resign/draw, flag toggle, set/clear target, Promote to Main Line, New Game, JSON/PGN import; navigation/view/flip/theme not recorded; new action clears redo; undo/redo pause the computer like navigation; transient board annotations excluded). Previously v1.42.1: below-board turn pill matches banner. Previously v1.42.0: move-history strip scrolls sideways on vertical wheel (page scroll resumes at either end) and the current-move chip is revealed only when out of view instead of always snapping to the end; orientation banner unified to one shared chip style (side/turn/map same size family, turn slightly emphasized) in a 1fr/auto/1fr grid with no absolute centering/overlap. Previously v1.41.2: consistent ◀ ▶ triangle arrows everywhere, "Go" toolbar label removed. Previously v1.41.1: reload zoom flash fixed (initial fit+focus apply instantly/synchronously before first paint via suppressZoomAnimation; user zoom/focus still animate); board-panel Back/Forward are now fixed 40px arrow buttons beside Flip Board in the header (turn label min-width, Auto Flip fixed width, so nothing shifts), footer toolbar is Delete Future/Resign/Draw. Previously v1.41.0: small-screen CSS pass (<=880px: tree toolbar is one horizontally scrollable row of groups instead of wrapped rows, board capped at 58dvh, tree viewport 55dvh, compact topbar/actions, 42px touch targets, footer/help compaction; <=480px: top actions 3-per-row, 96px cards, tree-help and saved-note hidden; short landscape >=700px wide: two-column layout). CSS only, no behavior change; layout not yet visually verified on a real device. Previously v1.40.2: PGN summary pluralization; v1.40.1: dialog backdrop blur removed (sluggish dialogs); v1.40.0: scroll zoom is animated (rAF interpolation toward an accumulated target transform, cursor-anchored, deltaY magnitude + deltaMode normalized; zoom buttons/Fit/focus jumps ease the same way; pan and instant centering cancel; prefers-reduced-motion = instant). Tree toolbar regrouped into labeled clusters (segmented Tree Map/Cards/Goal view switch, Go navigation, Target, Flags, Fit/zoom/Layout) with shorter labels and identical ids/behavior; layout group hides in Card/Goal mode. v1.39.2 merged drag ghost/stress results. Previously, v1.39.2: node-board drag now shows a piece ghost following the pointer (legal targets highlighted during drag, legal drop square outlined, cleanup on drop/cancel; main board already had a ghost), scroll-zoom step 1.09→1.04 and max tree zoom 4×→2.5×. Large-tree stress test (jsdom, synthetic branching trees via autosave injection): 100 nodes = 10,470 DOM elements, Tree re-render ~230ms; 300 nodes = 30,846 elements, ~507ms; 600 nodes = 61,390 elements, ~1,015ms (Card View similar). Pan/zoom/fit are transform-only (~0.3–0.5ms) and stay smooth; the cost is full re-render on every move/navigation (~1.7ms/node in jsdom; real browsers build DOM faster but must lay out/paint tens of thousands of cells). No perf fix applied: recommendation if large trees matter is viewport virtualization or rendering mini-boards only for visible/nearby nodes, not a quick tweak. v1.39.1 merged engine-status ordering; v1.39.0 merged computer-vs-computer. Previously, v1.39.0: computer-vs-computer spectator play — **Computer plays Both Sides** mode reusing the bundled engine and the existing move/tree pipeline, shared difficulty, ≥1.5s move pacing, **Pause Computer**/**Resume Computer**, navigation pauses until resumed, manual takeover by switching to Manual or playing a move while paused, stops at terminal positions, mode not persisted (save format v1 unchanged). Also wires the previously-unpopulated game-status line (Checkmate/Stalemate/Draw/result text) in `renderStatus`. See section 9. v1.38.2 merged gentler zoom/tagline removal. Previously, v1.38.2: focus zoom gentled per user feedback (card fills ~68% of viewport height, scale cap 1.6 — just enough to see a full card centered), scroll-zoom step 1.18→1.09 and zoom-button step 1.45→1.25. v1.38.1 merged pin removal/focus zoom/plain labels. Previously, v1.38.1: pinned-position feature removed entirely (buttons, markings, Goal inclusion, `pinnedId` state/`validPinnedId`) because the target supersedes it; legacy saves/exports containing `pinnedId` still load, the field is ignored and no longer written. Focus/jump buttons (Current Position, Starting Position, Longest Path, Go to Target, target stepping, flag navigation, Back/Forward, initial load/import) now zoom in so the node card fills ~82% of viewport height (width-constrained, scale cap 2.8) centered dead-center, instead of fitting parent/sibling/child context; neighbors may overflow. Plain node clicks keep current zoom. User-facing "Ply N"/"P<n>" labels replaced with plain move notation ("Start", "Move 1 (White)", "Move 1 (Black)") in node meta, flag/target labels, and aria labels; Position numbers kept where already shown; internal `ply` field unchanged. v1.38.0 merged target-position progression (see section 9). v1.37.2 merged node/card boards facing the side to move. Previously, v1.37.2: tree node and card/goal mini-boards face the side to move (black-to-move nodes show black at the bottom), independent of the main board flip setting. v1.37.1 merged the service-worker fix and larger nodes. Previously, v1.37.1: the offline service worker now calls skipWaiting and the page reloads once on controllerchange, after acceptance testing found the cache-first worker serving a stale version (and one mixed new-index/old-script bundle that silently broke Goal View/pin). Node boards enlarged to 184px (nodes 204×268, layout gaps widened in all directions) and zoom/fit retuned per user feedback: max zoom 4×, Fit Tree margin 14px with scale cap 2.2, Current Position focus cap 1.9, larger wheel/button zoom steps. v1.37.0 (playable chessboard nodes) and v1.36.0 (Goal View + pinned position) were merged and deployed; Goal/pin interactive acceptance passed on the deployed build. v1.35.2 was merged, deployed to GitHub Pages, and passed real-browser acceptance; the kieramoon.com copy is intentionally older and unsynced.
-- **Historical user confirmation:** the user tested node flagging in v1.32.0 and reported that it worked pretty well.
-- **Implemented flag controls:** Flag/Unflag Position, Previous Flag, Next Flag, and a direct-jump flag list. Navigation follows tree traversal order across all branches and wraps at either end.
-- **Implemented visual treatment:** flag icon and distinct gold highlight for flagged nodes in Tree View and Card View.
-- **Persistence:** flag state is optional node metadata, defaults to false for older data, and is included with node data for JSON export/import. The user has not reported exhaustive testing of every persistence and deletion edge case.
-- **Historical view verification:** switching from Card View to Tree View was user-confirmed to center the selected node reliably in v1.31.12; the current v1.32.0 source builds on that implementation.
-- **Testing status:** v1.34.3 passed local Chrome checks described in section 3. For v1.35.2, `npm test` passed 8 Node tests and syntax checks passed for the local JavaScript files in this session; a jsdom DOM harness passed duplicate-move reuse, branching, keyboard play, and autosave checks; real-browser acceptance for v1.35.2 subsequently passed on the GitHub Pages deployment.
-- **Save model:** `ChessTheInfinity` JSON format v1. The optional `flagged` node property preserves backward compatibility with older saves.
-- **Import and export:** v1.33.0 adds PGN import, including nested variations and optional metadata that round-trips through JSON.
-- **Next feature:** none queued. Milestone checkpoint reached 2026-12-15 at v1.43.1; future work starts from this code + maintenance document. Known future option if large trees get sluggish: viewport virtualization.
-- **Dropped ideas (2026-12-15):** White/Black node-tree filtering and online multiplayer were removed from the queue by the user.
-- **Offline availability:** local folder use and cached hosted use passed Chrome checks. Physical mobile browser behavior remains unverified.
-- **Deployment:** GitHub Pages deployment run #11 succeeded on November 3, 2026, for commit `1196beea82b4200086de3c8038e0ab5606a43c57`. The Actions history shows automatic deployment runs following updates to `main`. v1.35.2 was merged and deployed to GitHub Pages (krmrgold.github.io/Chess-The-Infinity).
-- **Current feature queue:** empty. Goal View, playable board nodes, target progression, computer-vs-computer, PGN export/paste, undo/redo, and Promote to Main Line all shipped by v1.43.1. White/Black filtering and multiplayer dropped by the user on 2026-12-15.
-
-- **Earlier design proposal:** branch-centered Card View with the current branch in a central left/right row and independently horizontally scrollable alternate-branch rows above and below. See “Earlier Card View proposal: alternate rows above and below” and its acceptance checks. Candidate v1.34.0 implements the current line at the top with alternates below.
-- **Application source:** `index.html`, `tree-utils.js`, `pgn-import.js`, `offline.js`, and the bundled scripts in `vendor/`. Regression tests are in `tests/`; CI is `.github/workflows/test.yml`.
+- **Latest change:** v1.52.5 candidate: header brand uses favicon mark. Previously v1.52.4 candidate: pawn+infinity favicon (favicon.svg). Previously v1.52.3 candidate: repeating a premove right-drag deletes that arrow/queue entry. Previously v1.52.2 candidate: centered node move label, MAIN LINE badge top-right.
+- **Application:** v1.52.5 live on GitHub Pages (krmrgold.github.io/Chess-The-Infinity). Tree is the only view; Card View and Goal View removed 2026-12-15.
+- **Tests:** `npm test` 21/21; CI runs the suite on push/PR (`.github/workflows/test.yml`, added by the user — the Muse GitHub App lacks Workflows permission).
+- **Performance:** full re-render ~0.23s / 0.51s / 1.0s at 100 / 300 / 600 nodes; pan/zoom/Fit transform-only. Viewport virtualization is the next planned work if large trees get sluggish.
+- **Deployment:** GitHub Pages serves the current build. The kieramoon.com copy is intentionally older (v1.34.5) and unsynced; do not sync it unasked. README embeds a demo MP4 of the actual app.
+- **Save model:** `ChessTheInfinity` JSON format v1; optional `flagged`/`targetId` fields; legacy `pinnedId` ignored. JSON import/export kept alongside PGN.
+- **Current feature queue:** viewport virtualization (when wanted). White/Black filtering and multiplayer dropped by the user 2026-12-15.
+- **Application source:** `index.html`, `tree-utils.js`, `pgn-import.js`, `offline.js`, `favicon.svg`, and bundled `vendor/` scripts. Regression tests in `tests/`.
