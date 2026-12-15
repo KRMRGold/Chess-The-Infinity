@@ -26,14 +26,14 @@ test("runtime files, offline cache, and candidate version stay in sync", () => {
   assert.match(index, /vp\.clientWidth\/2-nodeX\*targetScale/, "focus buttons center the node itself");
   assert.match(index, /function animateTreeTransform/, "tree zoom animates smoothly");
   assert.match(index, /prefers-reduced-motion/, "zoom animation respects reduced motion");
-  assert.equal((index.match(/class="toolbar-group[ "]/g) || []).length, 5, "toolbar controls are grouped");
+  assert.equal((index.match(/class="toolbar-group[ "]/g) || []).length, 4, "toolbar controls are grouped");
   assert.match(index, /#treePanel:has\(\.card-mode\) \.layout-group/, "layout group hides in card mode");
   assert.match(index, /vp\.clientHeight\*FOCUS_FILL\/NODE_H/, "focus zoom fills viewport height with the card");
   assert.doesNotMatch(index, /id="pinBtn"|id="gotoPinBtn"/, "pin buttons removed (target supersedes pin)");
   assert.doesNotMatch(index, /"Ply "/, "no user-facing Ply label");
   assert.match(index, /function moveLabel\(node\)/, "plain Move N (White/Black) labels");
   assert.equal((index.match(/const nodeFlipped = info\.turn === "b"/g) || []).length, 2,
-    "tree node and card boards face the side to move");
+    "tree node boards face the side to move");
   assert.match(readme, new RegExp(`v${titleVersion.replaceAll(".", "\\.")} candidate`));
   assert.match(readme, /\[tree-utils\.js\]\(\.\/tree-utils\.js\)/);
   // Board label and tree footer both number the root as Position 1.
