@@ -2195,6 +2195,11 @@ function computeTreeLayout() {
 
 let viewMode = "tree"; // "tree" | "card" | "goal"
 let lastCardPosition = null;
+let cardScrollRestored = false;
+let pendingCardScroll = null;
+try { pendingCardScroll = Number(localStorage.getItem("chess-the-infinity-card-scroll")) || null; } catch {}
+const pageLoadedAt = Date.now();
+let suppressCardRevealUntil = 0;
 
 function addCoords(square,row,col,flipped) {
   // Rank down the left edge, file along the bottom, orientation-aware:
@@ -2372,6 +2377,7 @@ function centerCardInRow(card, behavior = "smooth") {
 }
 
 function revealCurrentCard() {
+  if (Date.now() < suppressCardRevealUntil) return;
   $("treeViewport").scrollTop = 0;
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   centerCardInRow($("cardView").querySelector(".node-card.active"),reduced ? "auto" : "smooth");
@@ -2522,7 +2528,12 @@ function renderCardView(revealCurrent = false) {
   const viewport = $("treeViewport");
   const savedTop = viewport.scrollTop;
   const focusedNodeId = view.contains(document.activeElement) ? document.activeElement.dataset.nodeId : null;
-  const savedScroll = view.querySelector(".card-track")?.scrollLeft || 0;
+  let savedScroll = view.querySelector(".card-track")?.scrollLeft || 0;
+  if (!savedScroll && !cardScrollRestored) {
+    // First render after reload: restore where the strip was left.
+    try { savedScroll = Number(localStorage.getItem("chess-the-infinity-card-scroll")) || 0; } catch {}
+  }
+  cardScrollRestored = true;
   // Cards are rebuilt each render, so seed each item at its previous
   // width and let flex-basis transition to the new hero/neighbor size.
   const prevWidths = new Map([...view.querySelectorAll(".timeline-item")]
@@ -2558,6 +2569,10 @@ function renderCardView(revealCurrent = false) {
 
   const track = document.createElement("div");
   track.className = "card-track";
+  track.addEventListener("scroll",() => {
+    if (Date.now() - pageLoadedAt < 1500) return; // init renders must not overwrite
+    try { localStorage.setItem("chess-the-infinity-card-scroll",String(track.scrollLeft)); } catch {}
+  },{passive:true});
   // Wheel anywhere over Cards scrolls the strip sideways.
   view.addEventListener("wheel",e => {
     const raw = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
@@ -2768,7 +2783,11 @@ function renderCardView(revealCurrent = false) {
     }
   }
 
-  if (revealCurrent || lastCardPosition !== currentNode()) revealCurrentCard();
+  if (pendingCardScroll && track.clientWidth) {
+    track.scrollLeft = pendingCardScroll; // reload: stay where the strip was
+    pendingCardScroll = null;
+    suppressCardRevealUntil = Date.now() + 1200;
+  } else if (revealCurrent || lastCardPosition !== currentNode()) revealCurrentCard();
   else viewport.scrollTop = savedTop;
   lastCardPosition = currentNode();
   if (focusedNodeId) {
