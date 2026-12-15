@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.37.1</title>
+<title>Chess the Infinity v1.37.2</title>
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
 <script src="vendor/pgn-parser.js"></script>
@@ -1977,11 +1977,15 @@ function renderMiniBoard(node) {
   const board = document.createElement("div");
   board.className = "mini-board";
   board.setAttribute("aria-hidden","true");
-  const position = getPositionInfo(node.fen)?.board;
+  const info = getPositionInfo(node.fen);
+  const position = info?.board;
   if (!position) return board;
+  // Node/card boards face the side to move: black-to-move nodes show
+  // black at the bottom, regardless of the main board's flip setting.
+  const nodeFlipped = info.turn === "b";
   for (let row=0; row<8; row++) for (let col=0; col<8; col++) {
-    const r=flipped ? 7-row : row;
-    const c=flipped ? 7-col : col;
+    const r=nodeFlipped ? 7-row : row;
+    const c=nodeFlipped ? 7-col : col;
     const square = document.createElement("div");
     square.className = "mini-square " + ((r+c)%2===0 ? "light" : "dark");
     const address = "abcdefgh"[c] + (8-r);
@@ -2235,12 +2239,14 @@ function renderNodeBoard(n) {
   const board = document.createElement("div");
   board.className = "mini-board node-board";
   board.dataset.nodeId = n.id;
-  const position = getPositionInfo(n.fen)?.board;
+  const info = getPositionInfo(n.fen);
+  const position = info?.board;
   if (!position) return board;
+  const nodeFlipped = info.turn === "b";
   const selection = nodeSelection?.nodeId === n.id ? nodeSelection : null;
   for (let row=0; row<8; row++) for (let col=0; col<8; col++) {
-    const r=flipped ? 7-row : row;
-    const c=flipped ? 7-col : col;
+    const r=nodeFlipped ? 7-row : row;
+    const c=nodeFlipped ? 7-col : col;
     const square = document.createElement("div");
     square.className = "mini-square node-square " + ((r+c)%2===0 ? "light" : "dark");
     const address = "abcdefgh"[c] + (8-r);
