@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.43.2</title>
+<title>Chess the Infinity v1.44.0</title>
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
 <script src="vendor/pgn-parser.js"></script>
@@ -581,6 +581,8 @@ dialog.app-dialog[open], dialog.appearance-dialog[open] { animation:dialogPanelI
 .app-dialog-foot { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; padding:12px 18px 16px; border-top:1px solid var(--line); }
 .app-dialog-foot button { min-width:88px; }
 .app-dialog-foot button.primary { border-color:var(--accent); background:color-mix(in srgb,var(--accent) 22%,var(--panel2)); }
+.app-dialog-modes { display:flex; gap:5px; flex-wrap:wrap; margin-bottom:8px; }
+.app-dialog-modes button { flex:1; white-space:nowrap; }
 .app-dialog-textarea { width:100%; min-width:0; min-height:150px; resize:vertical; padding:10px 11px; border:1px solid var(--line); border-radius:8px; background:var(--panel2); color:var(--text); font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
 .app-promotion-pieces { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
 .app-promotion-piece { min-width:0; min-height:92px; display:flex; align-items:center; justify-content:center; font-family:"Segoe UI Symbol","Noto Sans Symbols 2","DejaVu Sans",sans-serif; font-size:clamp(42px,9vw,64px); line-height:1; border-radius:10px; }
@@ -950,6 +952,22 @@ function showAppDialog({title="Message",message="",kind="alert",defaultValue="",
     body.appendChild(textarea);
     requestAnimationFrame(()=>textarea.focus());
   } else if(kind==="pgn-export"){
+    if(choices.length){
+      const row=document.createElement("div");row.className="app-dialog-modes";row.setAttribute("role","radiogroup");row.setAttribute("aria-label","What to export");
+      choices.forEach((choice,index)=>{
+        const button=document.createElement("button");button.type="button";button.textContent=choice.label;
+        button.setAttribute("role","radio");button.setAttribute("aria-checked",index===0?"true":"false");
+        if(index===0)button.className="primary";
+        button.addEventListener("click",()=>{
+          row.querySelectorAll("button").forEach(b=>{b.classList.remove("primary");b.setAttribute("aria-checked","false");});
+          button.classList.add("primary");button.setAttribute("aria-checked","true");
+          const textarea=body.querySelector("textarea");
+          if(textarea){textarea.value=choice.text;textarea.focus();textarea.select();}
+        });
+        row.appendChild(button);
+      });
+      body.appendChild(row);
+    }
     const textarea=document.createElement("textarea");
     textarea.className="app-dialog-textarea";
     textarea.value=defaultValue;
@@ -3177,9 +3195,19 @@ $("exportBtn").addEventListener("click",() => {
 
 $("exportPgnBtn").addEventListener("click",async () => {
   try {
-    const pgn=buildPgnExport(nodes,rootId,pgnMetadata);
-    const choice=await showAppDialog({title:"Export PGN",message:"Copy the PGN, or download it as a file.",kind:"pgn-export",defaultValue:pgn});
-    if(choice==="download")downloadTextFile("chess-the-infinity.pgn",pgn,"application/x-chess-pgn");
+    const pathIds=new Set();
+    for(let id=currentId;id!=null&&nodes[id];id=nodes[id].parentId)pathIds.add(id);
+    const texts={
+      full:buildPgnExport(nodes,rootId,pgnMetadata),
+      main:buildPgnExport(nodes,rootId,pgnMetadata,{variations:false}),
+      current:buildPgnExport(nodes,rootId,pgnMetadata,{variations:false,pathIds})
+    };
+    const choice=await showAppDialog({title:"Export PGN",message:"Copy the PGN, or download it as a file.",kind:"pgn-export",defaultValue:texts.full,
+      choices:[{label:"Full tree",text:texts.full},{label:"Main line",text:texts.main},{label:"Current branch",text:texts.current}]});
+    if(choice==="download"){
+      const textarea=document.querySelector("#appDialogBody textarea");
+      downloadTextFile("chess-the-infinity.pgn",textarea?textarea.value:texts.full,"application/x-chess-pgn");
+    }
   } catch (err) {
     appAlert("Couldn't export PGN: "+err.message);
   }

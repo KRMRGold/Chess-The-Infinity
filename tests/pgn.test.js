@@ -91,3 +91,18 @@ test("PGN export defaults headers and records variation results as comments", ()
   assert.match(exported, /\(1\.\.\. c5 \{ White resigned \}\)/);
   assert.doesNotThrow(() => importPgn(exported));
 });
+
+test("PGN export can emit main line only or the current branch only", () => {
+  const imported = importPgn("1. e4 e5 (1... c5 2. Nf3 d6) 2. Nf3 Nc6 *");
+  const main = buildPgnExport(imported.nodes, imported.rootId, null, { variations: false });
+  assert.match(main, /1\. e4 e5 2\. Nf3 Nc6 \*/);
+  assert.doesNotMatch(main, /c5|\(/);
+
+  const d6 = Object.values(imported.nodes).find((n) => n.move?.san === "d6");
+  const pathIds = new Set();
+  for (let id = d6.id; id != null; id = imported.nodes[id].parentId) pathIds.add(id);
+  const branch = buildPgnExport(imported.nodes, imported.rootId, null,
+    { variations: false, pathIds });
+  assert.match(branch, /1\. e4 c5 2\. Nf3 d6 \*/);
+  assert.doesNotMatch(branch, /e5|Nc6|\(/);
+});
