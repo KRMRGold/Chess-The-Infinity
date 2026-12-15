@@ -582,11 +582,6 @@ dialog.app-dialog[open], dialog.appearance-dialog[open] { animation:dialogPanelI
 .app-dialog-foot button { min-width:88px; }
 .app-dialog-foot button.primary { border-color:var(--accent); background:color-mix(in srgb,var(--accent) 22%,var(--panel2)); }
 .app-dialog-textarea { width:100%; min-width:0; min-height:150px; resize:vertical; padding:10px 11px; border:1px solid var(--line); border-radius:8px; background:var(--panel2); color:var(--text); font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
-.undo-toast { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:60; display:flex; align-items:center; gap:12px; max-width:calc(100vw - 24px); padding:10px 12px 10px 16px; border:1px solid var(--line); border-radius:12px; background:var(--panel2); color:var(--text); font-size:13px; box-shadow:0 16px 44px #000a; }
-.undo-toast[hidden] { display:none; }
-.undo-toast button { min-height:36px; padding:6px 14px; }
-.undo-toast .undo-action { border-color:var(--accent); background:color-mix(in srgb,var(--accent) 22%,var(--panel2)); font-weight:800; }
-.undo-toast .undo-dismiss { min-width:36px; padding:6px 8px; }
 .app-promotion-pieces { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
 .app-promotion-piece { min-width:0; min-height:92px; display:flex; align-items:center; justify-content:center; font-family:"Segoe UI Symbol","Noto Sans Symbols 2","DejaVu Sans",sans-serif; font-size:clamp(42px,9vw,64px); line-height:1; border-radius:10px; }
 .app-promotion-piece .piece { font-size:inherit; cursor:pointer; }
@@ -779,7 +774,7 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; }
       <div class="header-spacer"></div>
       <strong id="turnLabel" class="header-turn-label white-to-move">WHITE TO MOVE</strong>
       <button id="backBtn" class="nav-arrow" title="Go to parent position" aria-label="Back to parent position">◀</button>
-      <button id="forwardBtn" class="nav-arrow" title="Follow the first child branch" aria-label="Forward to child position">▶</button>
+      <button id="forwardBtn" class="nav-arrow" title="Follow the main line" aria-label="Forward along the main line">▶</button>
       <button id="flipBtn" title="Flip the board orientation">Flip Board</button>
       <button id="autoFlipBtn" title="Automatically orient the board toward the side to move">Auto Flip: Off</button>
       
@@ -811,6 +806,8 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; }
       </div>
       <div id="pgnDetails" class="pgn-details"></div>
       <div class="toolbar">
+        <button id="undoBtn" title="Undo the last action (Ctrl+Z)" disabled>↩ Undo</button>
+        <button id="redoBtn" title="Redo the last undone action (Ctrl+Shift+Z)" disabled>↪ Redo</button>
         <button id="deleteBtn" class="danger" title="Delete all branches after this position">Delete Future</button>
         <button id="resignBtn" class="danger" title="Resign for the side to move">Resign</button>
         <button id="drawBtn" title="Agree to a draw">Draw</button>
@@ -828,10 +825,11 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; }
       </div>
       <div class="toolbar-group" role="group" aria-label="Navigate">
         <button id="treeBackBtn" title="Go to the parent position">◀ Back</button>
-        <button id="treeForwardBtn" title="Follow the child with the deepest continuation">Forward ▶</button>
+        <button id="treeForwardBtn" title="Follow the main line">Forward ▶</button>
         <button id="startPositionBtn" title="Return to the starting position">Start</button>
         <button id="currentPositionBtn" title="Bring the current position into view">Current</button>
         <button id="longestBtn" title="Jump to a deepest leaf in the tree">Longest</button>
+        <button id="promoteBtn" title="Make the current position's path the main line" disabled>Promote</button>
       </div>
       <div class="toolbar-group" role="group" aria-label="Target">
         <button id="targetBtn" title="Set the current position as the target to progress toward">🎯 Set Target</button>
@@ -872,12 +870,6 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; }
     </div>
   </section>
 </main>
-
-<div class="undo-toast" id="undoToast" role="status" hidden>
-  <span id="undoToastText">Deleted.</span>
-  <button id="undoDeleteBtn" class="undo-action" type="button">Undo</button>
-  <button id="undoDismissBtn" class="undo-dismiss" type="button" aria-label="Dismiss">✕</button>
-</div>
 
 <dialog class="app-dialog" id="appDialog" aria-labelledby="appDialogTitle" aria-describedby="appDialogMessage">
   <div class="app-dialog-inner">
@@ -1029,8 +1021,12 @@ let treeHasFit = false;
 let saveTimer = null;
 let panState = null;
 let pgnMetadata = null;
-let deleteUndoSnapshot = null;
-let deleteUndoTimer = null;
+// General undo/redo: full-state snapshots taken before each mutating
+// action (move, delete, result, flag, target, new game, import).
+// Navigation/view changes are not recorded.
+const HISTORY_LIMIT = 50;
+let undoStack = [];
+let redoStack = [];
 let computerColor = "";
 let enginePaused = false;
 let engineSearch = null;
@@ -1131,7 +1127,6 @@ function normalizeResult(result) {
 }
 
 function initTree() {
-  clearDeleteUndo();
   nodes = {};
   pgnMetadata = null;
   rootId = "n1";
@@ -1243,6 +1238,40 @@ function pathTo(id) {
     n = n.parentId ? nodes[n.parentId] : null;
   }
   return path.reverse();
+}
+
+// The main line is the first move-child path from the root (result
+// children share the children array but are not moves, so they never
+// count as the main-line continuation). Promote reorders children so
+// the current path becomes that first-child path at every fork.
+function firstMoveChild(node) {
+  return (node?.children || []).map(id => nodes[id]).find(child => child?.move) || null;
+}
+
+function currentPathIsMainLine() {
+  if (currentId === rootId) return true;
+  const path = pathTo(currentId);
+  for (let i = 1; i < path.length; i++) {
+    const node = nodes[path[i]];
+    if (!node?.move) continue; // result node: its parent path decides
+    if (firstMoveChild(nodes[path[i - 1]])?.id !== node.id) return false;
+  }
+  return true;
+}
+
+function promoteCurrentToMainLine() {
+  if (currentId === rootId || currentPathIsMainLine()) return;
+  pushUndoHistory();
+  const path = pathTo(currentId);
+  for (let i = 1; i < path.length; i++) {
+    const node = nodes[path[i]];
+    if (!node?.move) continue;
+    const parent = nodes[path[i - 1]];
+    parent.children = [node.id, ...parent.children.filter(id => id !== node.id)];
+  }
+  renderAll();
+  if (viewMode === "tree") centerNode(currentId);
+  saveState();
 }
 
 function gotoNode(id, options = {}) {
@@ -1694,6 +1723,7 @@ function storeMove(move) {
 }
 
 function commitMove(input,computer = false) {
+  const before = snapshotState();
   const move = chess.move(input);
   if (!move) {
     selectedSquare = null;
@@ -1701,6 +1731,7 @@ function commitMove(input,computer = false) {
     renderBoard();
     return false;
   }
+  pushUndoHistory(before);
 
   resetEnginePosition();
   const parent = currentNode();
@@ -1712,7 +1743,6 @@ function commitMove(input,computer = false) {
     node = existingChild;
     chess.load(node.fen);
   } else {
-    clearDeleteUndo();
     const id = allocateNodeId();
     node = makeNode(id,parent.id,storeMove(move),chess.fen(),parent.ply+1);
     nodes[id] = node;
@@ -1801,6 +1831,9 @@ function renderStatus() {
   $("treeBackBtn").disabled = !currentNode().parentId;
   $("treeForwardBtn").disabled = !hasChildren;
   $("startPositionBtn").disabled = atRoot;
+  $("promoteBtn").disabled = atRoot || currentPathIsMainLine();
+  $("undoBtn").disabled = !undoStack.length;
+  $("redoBtn").disabled = !redoStack.length;
   $("deleteBtn").disabled = !hasChildren;
   $("resignBtn").disabled = terminal;
   $("drawBtn").disabled = terminal;
@@ -2851,10 +2884,12 @@ $("treeViewBtn").addEventListener("click",() => setViewMode("tree"));
 $("cardViewBtn").addEventListener("click",() => setViewMode("card"));
 $("goalViewBtn").addEventListener("click",() => setViewMode("goal"));
 $("targetBtn").addEventListener("click",() => {
+  pushUndoHistory();
   targetId = targetId === currentId ? null : currentId;
   renderAll();
   saveState();
 });
+$("promoteBtn").addEventListener("click",promoteCurrentToMainLine);
 $("gotoTargetBtn").addEventListener("click",() => {
   if (targetId && nodes[targetId]) gotoAndFocus(targetId);
 });
@@ -2872,6 +2907,7 @@ $("currentPositionBtn").addEventListener("click",() => focusNode(currentId));
 $("toggleFlagBtn").addEventListener("click",() => {
   const node=currentNode();
   if (!node) return;
+  pushUndoHistory();
   node.flagged=!node.flagged;
   renderAll();
   saveState();
@@ -2915,31 +2951,11 @@ function goBack() {
   const parent=currentNode().parentId;
   if (parent) gotoAndFocus(parent);
 }
-function deepestContinuationLength(id) {
-  const node=nodes[id];
-  if (!node || !node.children.length) return 0;
-  let deepest=0;
-  for (const childId of node.children) {
-    deepest=Math.max(deepest,1+deepestContinuationLength(childId));
-  }
-  return deepest;
-}
-
 function goForward() {
-  const children=currentNode().children;
-  if (!children.length) return;
-
-  let bestChild=children[0];
-  let bestLength=deepestContinuationLength(bestChild);
-  for (let i=1;i<children.length;i++) {
-    const childId=children[i];
-    const length=deepestContinuationLength(childId);
-    if (length>bestLength) {
-      bestChild=childId;
-      bestLength=length;
-    }
-  }
-  gotoAndFocus(bestChild);
+  const node = currentNode();
+  const next = firstMoveChild(node) ||
+    (node.children || []).map(id => nodes[id]).find(child => child?.result);
+  if (next) gotoAndFocus(next.id);
 }
 function goToStart() {
   gotoAndFocus(rootId);
@@ -2960,7 +2976,7 @@ $("resignBtn").addEventListener("click",async () => {
   if (!await appConfirm(side+" resigns. "+winner+" wins. Record this result?")) return;
 
   // A resignation is its own terminal child, leaving this position playable.
-  clearDeleteUndo();
+  pushUndoHistory();
   const id=allocateNodeId();
   const resultNode=makeNode(id,node.id,null,node.fen,node.ply);
   resultNode.result={type:"resignation",resigning,recordedAt:Date.now()};
@@ -2980,7 +2996,7 @@ $("drawBtn").addEventListener("click",async () => {
   if (!await appConfirm("Record an agreed draw at this position?")) return;
 
   // A draw agreement is its own terminal child, leaving the original position playable.
-  clearDeleteUndo();
+  pushUndoHistory();
   const id=allocateNodeId();
   const resultNode=makeNode(id,node.id,null,node.fen,node.ply);
   resultNode.result={type:"draw",recordedAt:Date.now()};
@@ -3014,47 +3030,72 @@ $("autoFlipBtn").addEventListener("click",() => {
   saveState();
 });
 
-// Single-level undo for Delete Future: a full snapshot taken before the
-// delete, offered via a fixed toast for ~10 seconds. Any tree mutation or
-// wholesale replacement (new game, import) clears it so Undo can never
-// wipe newer work.
-function clearDeleteUndo() {
-  deleteUndoSnapshot=null;
-  clearTimeout(deleteUndoTimer);
-  deleteUndoTimer=null;
-  const toast=$("undoToast");
-  if (toast) toast.hidden=true;
+// --- General undo/redo -------------------------------------------------
+// Every mutating action pushes a full-state snapshot taken BEFORE it runs;
+// Undo/Redo swap snapshots between the stacks. Board annotations are
+// transient drawings (never saved), so they are not part of history.
+function snapshotState() {
+  return JSON.parse(JSON.stringify(
+    {nodes,rootId,currentId,targetId,nextId,pgnMetadata}));
 }
 
-function showDeleteUndo(deletedCount) {
-  $("undoToastText").textContent =
-    "Deleted " + deletedCount + (deletedCount===1 ? " position." : " positions.");
-  $("undoToast").hidden=false;
-  clearTimeout(deleteUndoTimer);
-  deleteUndoTimer=setTimeout(clearDeleteUndo,10000);
+function pushUndoHistory(before = snapshotState()) {
+  undoStack.push(before);
+  if (undoStack.length > HISTORY_LIMIT) undoStack.shift();
+  redoStack = [];
 }
 
-$("undoDismissBtn").addEventListener("click",clearDeleteUndo);
-
-$("undoDeleteBtn").addEventListener("click",() => {
-  if (!deleteUndoSnapshot) { clearDeleteUndo(); return; }
-  const snapshot=deleteUndoSnapshot;
-  clearDeleteUndo();
+function restoreSnapshot(snapshot) {
   nodes=snapshot.nodes;
   rootId=snapshot.rootId;
   currentId=snapshot.currentId;
-  targetId=snapshot.targetId;
+  targetId=treeUtils.validTargetId(nodes,snapshot.targetId);
   nextId=snapshot.nextId;
+  pgnMetadata=snapshot.pgnMetadata || null;
+  // Pause the computer like navigation does, so it cannot immediately
+  // replay over the restored position; Resume restarts it.
+  resetEnginePosition(true);
   chess.load(nodes[currentId].fen);
   if (autoFlip) flipped=chess.turn()==="b";
   selectedSquare=null;
   legalTargets=[];
+  nodeSelection=null;
   const cm=currentNode().move;
   lastMove=cm ? {from:cm.from,to:cm.to} : null;
   treeHasFit=false;
   renderAll();
   if (viewMode === "tree") centerNode(currentId);
   saveState();
+}
+
+function undoAction() {
+  if (!undoStack.length) return;
+  redoStack.push(snapshotState());
+  restoreSnapshot(undoStack.pop());
+}
+
+function redoAction() {
+  if (!redoStack.length) return;
+  undoStack.push(snapshotState());
+  if (undoStack.length > HISTORY_LIMIT) undoStack.shift();
+  restoreSnapshot(redoStack.pop());
+}
+
+$("undoBtn").addEventListener("click",undoAction);
+$("redoBtn").addEventListener("click",redoAction);
+
+document.addEventListener("keydown",event => {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+  const key=event.key.toLowerCase();
+  const isUndo=key==="z" && !event.shiftKey;
+  const isRedo=(key==="z" && event.shiftKey) || key==="y";
+  if (!isUndo && !isRedo) return;
+  const target=event.target;
+  if (target && (target.isContentEditable ||
+      /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+  if (document.querySelector("dialog[open]")) return;
+  event.preventDefault();
+  if (isUndo) undoAction(); else redoAction();
 });
 
 $("deleteBtn").addEventListener("click",async () => {
@@ -3062,8 +3103,7 @@ $("deleteBtn").addEventListener("click",async () => {
   if (!node.children.length) return;
   if (!await appConfirm("Delete every continuation after this position?")) return;
 
-  const snapshot=JSON.parse(JSON.stringify({nodes,rootId,currentId,targetId,nextId}));
-  const beforeCount=Object.keys(nodes).length;
+  pushUndoHistory();
   function removeBranch(id) {
     const n=nodes[id];
     if (!n) return;
@@ -3077,12 +3117,11 @@ $("deleteBtn").addEventListener("click",async () => {
   renderAll();
   if (viewMode === "tree") centerNode(currentId);
   saveState();
-  deleteUndoSnapshot=snapshot;
-  showDeleteUndo(beforeCount-Object.keys(nodes).length);
 });
 
 $("newGameBtn").addEventListener("click",async () => {
   if (!await appConfirm("Start a new game? The current tree will be replaced.")) return;
+  pushUndoHistory();
   chess.reset();
   resetEnginePosition();
   enginePaused=false;
@@ -3213,7 +3252,7 @@ async function importPgnText(text) {
 }
 
 function applyImportedTree(imported) {
-  clearDeleteUndo();
+  pushUndoHistory();
   resetEnginePosition(true);
   nodes=imported.nodes;
   rootId=imported.rootId;
