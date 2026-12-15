@@ -51,7 +51,7 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 }
 .brand { font-weight:800; letter-spacing:.3px; font-size:16px; }
 .brand span { color:var(--accent); }
-.top-subtitle,.panel-subtitle { color:var(--muted); font-size:12px; }
+.panel-subtitle { color:var(--muted); font-size:12px; }
 .top-spacer,.header-spacer { flex:1; }
 .status-pill {
   max-width:20vw; overflow:hidden; text-overflow:ellipsis;
@@ -523,7 +523,6 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 .file-input { display:none; }
 
 @media (max-width:1000px) {
-  .top-subtitle { display:none; }
   .topbar { padding:0 8px; }
   .status-pill { display:none; }
 }
@@ -734,7 +733,6 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; backdrop-filter:blur(
 <body>
 <header class="topbar">
   <div class="brand">♟ Chess <span>the Infinity</span></div>
-  <div class="top-subtitle">One game. Infinite possible futures.</div>
   <div class="top-spacer"></div>
   <div class="status-pill" id="saveStatus">Ready</div>
   <div class="top-actions">
