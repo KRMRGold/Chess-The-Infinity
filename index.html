@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.52.1</title>
+<title>Chess the Infinity v1.52.2</title>
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
 <script src="vendor/pgn-parser.js"></script>
@@ -431,7 +431,8 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
   box-shadow:0 3px 10px #0004; z-index:1;
   user-select:none; -webkit-user-select:none;
 }
-.tree-node .node-move { font-size:15px; font-weight:800; }
+.tree-node .node-move { display:flex; align-items:center; justify-content:center; gap:8px; font-size:15px; font-weight:800; }
+.tree-node .mainline-badge { position:absolute; top:6px; right:6px; margin:0; }
 .tree-node .node-board { width:184px; flex:0 0 auto; }
 .tree-node .node-turn { font-size:11.5px; color:var(--accent2); }
 .tree-node .node-meta { font-size:11.5px; color:var(--muted); }
