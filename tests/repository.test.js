@@ -25,6 +25,10 @@ test("runtime files, offline cache, and candidate version stay in sync", () => {
   assert.match(readme, /\[tree-utils\.js\]\(\.\/tree-utils\.js\)/);
   // Board label and tree footer both number the root as Position 1.
   assert.match(index, /" · Position " \+ \(currentNode\(\)\.ply\+1\)/);
+  // Tree View nodes carry playable boards routed through attemptMove.
+  assert.match(index, /function renderNodeBoard\(n\)/);
+  assert.match(index, /function handleNodeSquareClick\(node, square\)/);
+  assert.match(index, /attemptMove\(from, square\)/);
 });
 
 test("inline application script and local JavaScript files parse", () => {

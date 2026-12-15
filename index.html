@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.36.0</title>
+<title>Chess the Infinity v1.37.0</title>
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
 <script src="vendor/pgn-parser.js"></script>
@@ -320,7 +320,21 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 .tree-viewport.card-mode { overflow-x:hidden; overflow-y:scroll; overscroll-behavior-y:contain; cursor:default; touch-action:auto; background-image:none; user-select:auto; -webkit-user-select:auto; }
 .tree-viewport.card-mode #cardView, .tree-viewport.card-mode #goalView { display:flex; flex-direction:column; width:100%; min-height:100%; height:auto; overflow:visible; }
 .tree-viewport.card-mode #cardView[hidden], .tree-viewport.card-mode #goalView[hidden] { display:none; }
-.tree-viewport.card-mode .tree-canvas, .tree-viewport.card-mode .tree-help { display:none; }
+.tree-viewport.card-mode .tree-canvas, .tree-viewport.card-mode .node-board { width:128px; margin:2px auto; }
+.node-square { position:relative; cursor:pointer; touch-action:none; }
+.node-square .mini-piece { pointer-events:none; }
+.node-square.selected { box-shadow:inset 0 0 0 3px var(--accent2); }
+.node-square.legal-target::after {
+  content:""; position:absolute; width:34%; height:34%; border-radius:50%;
+  background:#1d7a6f99; pointer-events:none;
+}
+.node-square.legal-capture::after {
+  content:""; position:absolute; inset:4%; border-radius:50%;
+  border:3px solid #1d7a6fcc; pointer-events:none;
+}
+.node-square.drag-source .mini-piece { opacity:.45; }
+.tree-node:focus-visible { outline:3px solid var(--accent2); outline-offset:3px; }
+.tree-help { display:none; }
 #treePanel:has(.card-mode) :is(#fitBtn,#treeDirectionBtn,#zoomOutBtn,#zoomInBtn) { display:none; }
 .card-view { padding:12px; display:flex; flex-direction:column; gap:10px; min-width:0; }
 .card-view[hidden] { display:none; }
@@ -395,8 +409,8 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
   pointer-events:none;
 }
 .tree-node {
-  position:absolute; width:136px; min-height:82px;
-  transform:translate(-50%,-50%); padding:6px 8px;
+  position:absolute; width:148px; min-height:196px;
+  transform:translate(-50%,-50%); padding:6px;
   border-radius:9px; border:1px solid #4a5269;
   background:#252a38; color:var(--text); text-align:center;
   display:flex; flex-direction:column; align-items:center;
@@ -522,7 +536,7 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
   .tree-toolbar { padding:6px 7px; gap:5px; }
   .tree-toolbar button { padding:7px 9px; min-height:36px; font-size:12px; }
   .tree-toolbar .tree-nav-button { padding:7px 10px; }
-  .tree-node { width:120px; }
+  .tree-node { width:140px; }
   .direction-button { min-width:0; }
 }
 @media (max-height:650px) {
@@ -821,7 +835,7 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; backdrop-filter:blur(
         <svg class="tree-svg" id="treeSvg"></svg>
         <div id="treeNodes"></div>
       </div>
-      <div class="tree-help">Drag to pan · Middle-drag from any node · Scroll to zoom</div>
+      <div class="tree-help">Play on any node board · Drag empty space to pan · Scroll to zoom</div>
     </div>
     <div class="footerbar">
       <span><strong id="activeNodeLabel">Position 1</strong></span>
@@ -937,12 +951,12 @@ const PIECES = {
   b:{k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"}
 };
 const STORAGE_KEY = "chess-the-infinity-v1";
-const NODE_W = 136;
-const NODE_H = 98;
-const TOP_LEVEL_GAP = 142;
-const TOP_BRANCH_GAP = 160;
-const SIDE_LEVEL_GAP = 240;
-const SIDE_BRANCH_GAP = 118;
+const NODE_W = 148;
+const NODE_H = 214;
+const TOP_LEVEL_GAP = 246;
+const TOP_BRANCH_GAP = 178;
+const SIDE_LEVEL_GAP = 196;
+const SIDE_BRANCH_GAP = 246;
 const MIN_TREE_SCALE = .003;
 const MIN_COMPUTER_MOVE_MS = 700;
 
@@ -983,6 +997,9 @@ let arrowDraft = null;
 let pieceDrag = null;
 let boardFocusSquare = "e2";
 let boardKeyboardFocus = false;
+let nodeSelection = null; // {nodeId, square, targets[]} for Tree View board play
+let nodeDrag = null;
+let suppressNodeClick = false;
 
 // Cache only FEN-derived position data (never themed/oriented DOM), so theme
 // and board-flip changes cannot make an entry stale. The small LRU-style cap
@@ -1170,8 +1187,9 @@ function pathTo(id) {
   return path.reverse();
 }
 
-function gotoNode(id) {
+function gotoNode(id, options = {}) {
   if (!nodes[id]) return;
+  nodeSelection = null;
   if (id !== currentId) resetEnginePosition(true);
   currentId = id;
   chess.load(nodes[id].fen);
@@ -1183,7 +1201,7 @@ function gotoNode(id) {
   renderAll();
   // Card selection updates the active position without moving the hidden tree.
   // The tree is centered once, when the user switches back to Tree View.
-  if (viewMode === "tree") centerNode(id);
+  if (viewMode === "tree" && options.center !== false) centerNode(id);
   saveState();
 }
 
@@ -2211,6 +2229,74 @@ function setViewMode(mode) {
   }
 }
 
+function renderNodeBoard(n) {
+  const board = document.createElement("div");
+  board.className = "mini-board node-board";
+  board.dataset.nodeId = n.id;
+  const position = getPositionInfo(n.fen)?.board;
+  if (!position) return board;
+  const selection = nodeSelection?.nodeId === n.id ? nodeSelection : null;
+  for (let row=0; row<8; row++) for (let col=0; col<8; col++) {
+    const r=flipped ? 7-row : row;
+    const c=flipped ? 7-col : col;
+    const square = document.createElement("div");
+    square.className = "mini-square node-square " + ((r+c)%2===0 ? "light" : "dark");
+    const address = "abcdefgh"[c] + (8-r);
+    square.dataset.square = address;
+    if (address === n.move?.from) square.classList.add("move-from");
+    if (address === n.move?.to) square.classList.add("move-to");
+    const piece = position[r][c];
+    if (selection) {
+      if (address === selection.square) square.classList.add("selected");
+      else if (selection.targets.includes(address)) {
+        square.classList.add(piece ? "legal-capture" : "legal-target");
+      }
+    }
+    if (piece) {
+      const glyph = document.createElement("span");
+      glyph.className = "mini-piece " + (piece.color==="w" ? "white" : "black");
+      glyph.textContent = PIECES[piece.color][piece.type];
+      square.appendChild(glyph);
+    }
+    board.appendChild(square);
+  }
+  return board;
+}
+
+// Play directly on a Tree View node board. Selecting/playing first makes the
+// node current (without recentering, so the board stays under the pointer),
+// which also pauses the computer exactly like other navigation; then the
+// shared attemptMove/commitMove pipeline validates and branches/reuses.
+function handleNodeSquareClick(node, square) {
+  if (node.id !== currentId) gotoNode(node.id, {center:false});
+  if (node.result || chess.game_over() || isComputerTurn()) {
+    nodeSelection = null;
+    renderTree();
+    return;
+  }
+  if (nodeSelection?.nodeId === node.id && nodeSelection.targets.includes(square)) {
+    const from = nodeSelection.square;
+    nodeSelection = null;
+    attemptMove(from, square);
+    return;
+  }
+  const piece = chess.get(square);
+  if (piece && piece.color === chess.turn()) {
+    if (nodeSelection?.nodeId === node.id && nodeSelection.square === square) {
+      nodeSelection = null;
+    } else {
+      nodeSelection = {
+        nodeId: node.id,
+        square,
+        targets: chess.moves({square, verbose:true}).map(m => m.to)
+      };
+    }
+  } else {
+    nodeSelection = null;
+  }
+  renderTree();
+}
+
 function renderTree() {
   if (viewMode === "card") {
     renderCardView();
@@ -2264,8 +2350,11 @@ function renderTree() {
 
   Object.values(nodes).forEach(n => {
     const p=layout[n.id];
-    const el=document.createElement("button");
+    const el=document.createElement("div");
     el.className="tree-node";
+    el.setAttribute("role","button");
+    el.tabIndex=0;
+    el.dataset.nodeId=n.id;
     if (n.id===rootId) el.classList.add("root");
     if (n.flagged) el.classList.add("flagged");
     if (n.id===pinnedId) el.classList.add("pinned");
@@ -2298,7 +2387,7 @@ function renderTree() {
     meta.textContent="Ply "+n.ply+" · "+n.children.length+
       (n.children.length===1 ? " child" : " children");
 
-    el.append(move,turn,meta);
+    el.append(move,renderNodeBoard(n),turn,meta);
     if (n.flagged) { const flag=document.createElement("span"); flag.className="node-flag"; flag.textContent="⚑ FLAGGED"; el.appendChild(flag); }
     if (n.id===pinnedId) { const pin=document.createElement("span"); pin.className="node-flag"; pin.style.color="#7fd4c1"; pin.textContent="📌 PINNED"; el.appendChild(pin); }
 
@@ -2333,7 +2422,27 @@ function renderTree() {
       (n.flagged ? ", flagged" : "")+(n.id===pinnedId ? ", pinned" : ""));
     el.addEventListener("click",e => {
       e.stopPropagation();
-      gotoNode(n.id);
+      if (suppressNodeClick) { suppressNodeClick = false; return; }
+      const squareEl = e.target.closest?.(".node-square");
+      if (squareEl && el.contains(squareEl)) {
+        handleNodeSquareClick(n, squareEl.dataset.square);
+      } else {
+        gotoNode(n.id);
+      }
+    });
+    el.addEventListener("keydown",e => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        gotoNode(n.id);
+      }
+    });
+    // Drag a piece on the node board; dragging elsewhere still pans because
+    // the viewport pan handler ignores pointerdowns starting on a tree node.
+    el.addEventListener("pointerdown",e => {
+      const squareEl = e.target.closest?.(".node-square");
+      if (!squareEl || e.button !== 0) return;
+      nodeDrag = {nodeId:n.id, from:squareEl.dataset.square,
+        x:e.clientX, y:e.clientY, active:false, squareEl};
     });
     nodesEl.appendChild(el);
   });
@@ -2492,6 +2601,42 @@ function stopPan(e) {
 $("treeViewport").addEventListener("pointerup",stopPan);
 $("treeViewport").addEventListener("pointercancel",stopPan);
 $("treeViewport").addEventListener("lostpointercapture",stopPan);
+
+document.addEventListener("pointermove",e => {
+  if (!nodeDrag || nodeDrag.active) return;
+  if (Math.hypot(e.clientX-nodeDrag.x, e.clientY-nodeDrag.y) > 6) {
+    nodeDrag.active = true;
+    nodeDrag.squareEl.classList.add("drag-source");
+  }
+});
+document.addEventListener("pointerup",e => {
+  if (!nodeDrag) return;
+  const drag = nodeDrag;
+  nodeDrag = null;
+  drag.squareEl.classList.remove("drag-source");
+  if (!drag.active) return; // plain click: the click handler selects/moves
+  suppressNodeClick = true;
+  const node = nodes[drag.nodeId];
+  const targetEl = document.elementFromPoint?.(e.clientX, e.clientY)
+    ?.closest?.(".node-square");
+  const boardEl = targetEl?.closest?.(".node-board");
+  if (!node || !targetEl || boardEl?.dataset.nodeId !== drag.nodeId) return;
+  const to = targetEl.dataset.square;
+  if (to === drag.from) return;
+  // Route through the same selection pipeline as click-to-move.
+  if (node.id !== currentId) gotoNode(node.id, {center:false});
+  if (node.result || chess.game_over() || isComputerTurn()) return;
+  const piece = chess.get(drag.from);
+  if (!piece || piece.color !== chess.turn()) return;
+  const targets = chess.moves({square:drag.from, verbose:true}).map(m => m.to);
+  if (!targets.includes(to)) { nodeSelection = null; renderTree(); return; }
+  nodeSelection = null;
+  attemptMove(drag.from, to);
+});
+document.addEventListener("pointercancel",() => {
+  nodeDrag?.squareEl.classList.remove("drag-source");
+  nodeDrag = null;
+});
 
 $("treeViewBtn").addEventListener("click",() => setViewMode("tree"));
 $("cardViewBtn").addEventListener("click",() => setViewMode("card"));
