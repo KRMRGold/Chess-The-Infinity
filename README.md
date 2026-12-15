@@ -35,7 +35,7 @@ Open `index.html` in a browser with the rest of the project folder in place. The
 
 ## Current files
 
-- [index.html](./index.html) — current browser application (v1.47.1 candidate).
+- [index.html](./index.html) — current browser application (v1.48.0 candidate).
 - [tree-utils.js](./tree-utils.js) — pure tree identity, import-normalization, and FEN-position helpers shared by the app and tests.
 - [pgn-import.js](./pgn-import.js) — replays PGN games into the branching tree.
 - [offline.js](./offline.js) — browser cache for the hosted app.
