@@ -23,6 +23,8 @@ test("runtime files, offline cache, and candidate version stay in sync", () => {
   assert.match(offline, /"tree-utils\.js"/, "offline cache includes tree-utils.js");
   assert.match(readme, new RegExp(`v${titleVersion.replaceAll(".", "\\.")} candidate`));
   assert.match(readme, /\[tree-utils\.js\]\(\.\/tree-utils\.js\)/);
+  // Board label and tree footer both number the root as Position 1.
+  assert.match(index, /" · Position " \+ \(currentNode\(\)\.ply\+1\)/);
 });
 
 test("inline application script and local JavaScript files parse", () => {
