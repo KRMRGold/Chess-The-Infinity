@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.40.0</title>
+<title>Chess the Infinity v1.40.1</title>
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
 <script src="vendor/pgn-parser.js"></script>
@@ -613,8 +613,8 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 /* Shared themed dialogs */
 dialog.app-dialog, dialog.appearance-dialog { color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:14px; box-shadow:0 24px 90px #000a; padding:0; max-width:calc(100vw - 28px); max-height:calc(100dvh - 28px); margin:auto; overflow:hidden; }
 dialog.app-dialog { width:min(480px,calc(100vw - 28px)); }
-dialog.app-dialog::backdrop, dialog.appearance-dialog::backdrop { background:#05060bcc; backdrop-filter:blur(3px); animation:dialogBackdropIn .16s ease-out both; }
-dialog.app-dialog[open], dialog.appearance-dialog[open] { animation:dialogPanelIn .18s cubic-bezier(.2,.75,.25,1) both; }
+dialog.app-dialog::backdrop, dialog.appearance-dialog::backdrop { background:#05060bcc; }
+dialog.app-dialog[open], dialog.appearance-dialog[open] { animation:dialogPanelIn .08s ease-out both; }
 @keyframes dialogPanelIn { from { opacity:0; transform:translateY(5px) scale(.975); } to { opacity:1; transform:translateY(0) scale(1); } }
 @keyframes dialogBackdropIn { from { opacity:0; } to { opacity:1; } }
 .app-dialog-inner { display:flex; flex-direction:column; max-height:calc(100dvh - 30px); }
@@ -633,7 +633,7 @@ dialog.app-dialog[open], dialog.appearance-dialog[open] { animation:dialogPanelI
 @media(max-width:420px) { .app-dialog-head { padding:13px 14px 8px; } .app-dialog-message { padding:12px 14px 6px; } .app-dialog-body { padding:8px 14px 12px; } .app-dialog-foot { padding:10px 14px 13px; } .app-promotion-pieces { gap:6px; } .app-promotion-piece { min-height:76px; } }
 
 dialog.appearance-dialog { width:min(900px,calc(100vw - 24px)); max-height:min(88dvh,900px); padding:0; border:1px solid var(--line); border-radius:14px; background:var(--panel); color:var(--text); box-shadow:0 24px 90px #0009; }
-dialog.appearance-dialog::backdrop { background:#05060bcc; backdrop-filter:blur(3px); }
+dialog.appearance-dialog::backdrop { background:#05060bcc; }
 .appearance-head { display:flex; align-items:center; gap:10px; padding:14px 16px; border-bottom:1px solid var(--line); }
 .appearance-head h2 { margin:0; font-size:18px; }
 .appearance-body { padding:14px 16px; overflow:auto; display:grid; gap:14px; }
