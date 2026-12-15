@@ -1,1 +1,1 @@
-{"description":"Explore chess as a branching tree rather than a single game record.","engines":{"node":">=20"},"name":"chess-the-infinity","private":true,"scripts":{"test":"node --test tests/*.test.js"},"version":"1.39.1"}
+{"description":"Explore chess as a branching tree rather than a single game record.","engines":{"node":">=20"},"name":"chess-the-infinity","private":true,"scripts":{"test":"node --test tests/*.test.js"},"version":"1.39.2"}
