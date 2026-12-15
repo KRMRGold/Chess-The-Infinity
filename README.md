@@ -2,8 +2,6 @@
 
 https://github.com/user-attachments/assets/9064ba5a-b56a-4f71-8b3b-43ef0269e72e
 
-Explore chess as a branching tree rather than a single game record. Return to earlier positions, play alternate moves, and compare different lines without losing the original path.
-
 **Status:** Browser application; current candidate and verification notes are linked below.
 
 **Core mechanics:** Branching game history with playable tree nodes, known-opening trees, a premove queue, computer opponents, move annotations, and PGN/JSON import and export.
