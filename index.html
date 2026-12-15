@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.41.2</title>
+<title>Chess the Infinity v1.42.0</title>
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
 <script src="vendor/pgn-parser.js"></script>
@@ -168,8 +168,7 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 .orientation-label { display:none; }
 .orientation-banner {
   display:grid;
-  position:relative;
-  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
   align-items:center;
   gap:8px;
   padding:7px 9px;
@@ -177,111 +176,63 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
   border-radius:14px;
   background:var(--panel);
   color:var(--text);
-  font-size:12px;
-  font-weight:750;
-  letter-spacing:.35px;
   line-height:1.3;
   box-shadow:inset 0 1px 0 #ffffff08, 0 3px 10px #0002;
 }
-.orientation-banner .orientation-side {
+/* One shared chip style for side / turn / map so the banner reads as a set. */
+.orientation-banner .orientation-side,
+.orientation-banner .orientation-turn,
+.orientation-banner .orientation-map .white-chip,
+.orientation-banner .orientation-map .black-chip {
   display:inline-flex;
   align-items:center;
   justify-content:center;
-  justify-self:start;
-  align-self:center;
-  width:max-content;
-  max-width:100%;
-  min-width:0;
-  padding:4px 7px;
-  border:1px solid #0005;
+  padding:6px 11px;
+  border:1px solid;
   border-radius:999px;
   text-align:center;
-  font-size:9px;
-  font-weight:850;
-  letter-spacing:.35px;
+  font-size:11px;
+  font-weight:800;
+  letter-spacing:.5px;
   line-height:1.2;
   white-space:nowrap;
   box-shadow:0 1px 2px #0002;
 }
-.orientation-banner .orientation-side.white-chip {
-  background:#fff;
-  color:#171922;
-  border-color:#c9ced8;
-}
-.orientation-banner .orientation-side.black-chip {
-  background:#171922;
-  color:#fff;
-  border-color:#454b5a;
-}
+.orientation-banner .orientation-side { justify-self:start; max-width:100%; }
 .orientation-banner .orientation-turn {
-  position:absolute;
-  left:50%;
-  top:50%;
-  transform:translate(-50%,-50%);
-  z-index:1;
   justify-self:center;
-  padding:9px 15px;
-  border:1px solid currentColor;
-  border-radius:999px;
-  background:transparent;
-  text-align:center;
-  white-space:nowrap;
-  font-size:11px;
+  padding:7px 14px;
+  font-size:12px;
   font-weight:900;
   letter-spacing:.8px;
-  box-shadow:0 2px 5px #0002;
-}
-.orientation-banner .orientation-turn.white-to-move {
-  background:#fff;
-  color:#171922;
-  border-color:#c9ced8;
-}
-.orientation-banner .orientation-turn.black-to-move {
-  background:#171922;
-  color:#fff;
-  border-color:#454b5a;
 }
 .orientation-banner .orientation-map {
   display:flex;
   align-items:center;
   justify-content:flex-end;
-  gap:6px;
-  flex-wrap:wrap;
-  text-align:right;
+  justify-self:end;
+  gap:5px;
+  flex-wrap:nowrap;
+  color:var(--muted);
+  font-size:11px;
 }
 .orientation-banner .white-chip,
-.orientation-banner .black-chip {
-  display:inline-block;
-  padding:5px 8px;
-  border:1px solid #0004;
-  border-radius:999px;
-  font-size:10px;
-  font-weight:750;
-  letter-spacing:.25px;
-  white-space:nowrap;
-}
-.orientation-banner .white-chip {
+.orientation-banner .orientation-turn.white-to-move {
   background:#fff;
   color:#171922;
   border-color:#c9ced8;
 }
-.orientation-banner .black-chip {
+.orientation-banner .black-chip,
+.orientation-banner .orientation-turn.black-to-move {
   background:#171922;
   color:#fff;
   border-color:#454b5a;
 }
 @media (max-width:560px) {
   .orientation-banner { grid-template-columns:1fr; justify-items:stretch; }
-  .orientation-banner .orientation-turn {
-    position:static;
-    left:auto;
-    top:auto;
-    transform:none;
-    justify-self:stretch;
-  }
-  .orientation-banner .orientation-map { grid-column:1 / -1; }
+  .orientation-banner .orientation-side,
   .orientation-banner .orientation-turn { justify-self:stretch; }
-  .orientation-banner .orientation-map { justify-content:center; text-align:center; }
+  .orientation-banner .orientation-map { justify-self:center; justify-content:center; }
 }
 .toolbar {
   display:flex;
@@ -742,8 +693,8 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; }
   .tree-toolbar .icon-btn { min-width:40px; }
   #flagList { min-height:42px; min-width:104px; max-width:140px; font-size:12px; }
   .orientation-banner { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:4px; font-size:11px; padding:5px 7px; }
-  .orientation-banner .orientation-side { justify-self:stretch; width:auto; }
-  .orientation-banner .orientation-turn { position:static; transform:none; justify-self:stretch; padding:6px 10px; }
+  .orientation-banner .orientation-side { justify-self:stretch; }
+  .orientation-banner .orientation-turn { justify-self:stretch; }
   .orientation-banner .orientation-map { display:none; }
   .board-controls-header .header-turn-label { display:none; }
   .tree-toolbar button,.board-controls-header button,.engine-controls button,.engine-controls select,.toolbar button {
@@ -1783,7 +1734,12 @@ function renderHistory() {
     btn.addEventListener("click",() => gotoNode(id));
     el.appendChild(btn);
   });
-  el.scrollLeft = el.scrollWidth;
+  const currentBtn = el.querySelector("button.current");
+  if (currentBtn) {
+    const view = el.getBoundingClientRect(), chip = currentBtn.getBoundingClientRect();
+    if (chip.left < view.left) el.scrollLeft -= view.left - chip.left + 8;
+    else if (chip.right > view.right) el.scrollLeft += chip.right - view.right + 8;
+  }
 }
 
 function getGameStatus() {
@@ -2723,6 +2679,19 @@ function zoomTree(factor,cx,cy) {
   const worldY=(py-base.y)/base.scale;
   animateTreeTransform(nextScale,px-worldX*nextScale,py-worldY*nextScale);
 }
+
+// Vertical wheel over the move history scrolls it sideways; at either end
+// the event is left alone so the page can scroll instead.
+$("history").addEventListener("wheel",e => {
+  const el=$("history");
+  const raw=e.deltaY || e.deltaX;
+  if (!raw) return;
+  const delta=raw*(e.deltaMode===1 ? 16 : e.deltaMode===2 ? el.clientWidth : 1);
+  const max=el.scrollWidth-el.clientWidth;
+  if (max<=0 || (delta>0 && el.scrollLeft>=max-1) || (delta<0 && el.scrollLeft<=0)) return;
+  e.preventDefault();
+  el.scrollLeft=Math.max(0,Math.min(max,el.scrollLeft+delta));
+},{passive:false});
 
 $("treeViewport").addEventListener("wheel",e => {
   // In Card View, let native vertical scrolling work. The tree-map wheel
