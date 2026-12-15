@@ -23,6 +23,8 @@ test("runtime files, offline cache, and candidate version stay in sync", () => {
   assert.match(offline, /"tree-utils\.js"/, "offline cache includes tree-utils.js");
   assert.match(offline, /skipWaiting/, "new worker activates without waiting for tabs to close");
   assert.match(index, /controllerchange/, "page reloads once when a new worker takes over");
+  assert.equal((index.match(/const nodeFlipped = info\.turn === "b"/g) || []).length, 2,
+    "tree node and card boards face the side to move");
   assert.match(readme, new RegExp(`v${titleVersion.replaceAll(".", "\\.")} candidate`));
   assert.match(readme, /\[tree-utils\.js\]\(\.\/tree-utils\.js\)/);
   // Board label and tree footer both number the root as Position 1.
