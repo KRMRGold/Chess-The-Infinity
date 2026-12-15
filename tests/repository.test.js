@@ -41,8 +41,8 @@ test("runtime files, offline cache, and candidate version stay in sync", () => {
   // Tree View nodes carry playable boards routed through attemptMove.
   assert.match(index, /function renderNodeBoard\(n, coords = false\)/);
   // Hero Cards: 300px current / 220px neighbors, coords, orientation pill.
-  assert.match(index, /--card-hero-width:min\(300px,78vw\)/);
-  assert.match(index, /--card-width:min\(220px,58vw\)/);
+  assert.match(index, /--card-hero-width:min\(330px,84vw\)/);
+  assert.match(index, /--card-width:min\(240px,62vw\)/);
   assert.match(index, /function addCoords\(square,row,col,flipped\)/);
   assert.match(index, /WHITE AT BOTTOM/);
   assert.match(index, /function handleNodeSquareClick\(node, square\)/);

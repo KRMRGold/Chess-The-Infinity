@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.48.0</title>
+<title>Chess the Infinity v1.49.0</title>
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
 <script src="vendor/pgn-parser.js"></script>
@@ -300,15 +300,15 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 .tree-node:focus-visible { outline:3px solid var(--accent2); outline-offset:3px; }
 .tree-help { display:none; }
 #treePanel:has(.card-mode) .layout-group { display:none; }
-.card-view { padding:8px; display:flex; flex-direction:column; gap:10px; min-width:0; justify-content:safe center; }
+.card-view { padding:8px; display:flex; flex-direction:column; gap:6px; min-width:0; height:100%; }
 .card-view[hidden] { display:none; }
 .card-row {
-  --card-width:min(220px,58vw);
-  --card-hero-width:min(300px,78vw);
+  --card-width:min(240px,62vw);
+  --card-hero-width:min(330px,84vw);
   min-width:0; padding:6px; border:1px solid var(--line); border-radius:12px;
   background:var(--panel);
 }
-.card-row.timeline-row { border-color:transparent; background:transparent; padding:0; }
+.card-row.timeline-row { border-color:transparent; background:transparent; padding:0; display:flex; flex-direction:column; flex:1; min-height:0; }
 .card-row-head { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 4px 4px; }
 .card-row-head h3 { margin:0; font-size:14px; overflow-wrap:anywhere; }
 .card-row-head small { display:block; color:var(--muted); font-size:11px; }
@@ -319,7 +319,7 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
   /* Small end padding: first/last cards sit near the edges instead of
      centering with a void beside them; mid-timeline cards still center.
      No scroll-snap: it fought wheel scrolling by snapping back. */
-  padding:8px 24px; scrollbar-width:thin; cursor:grab;
+  padding:8px 24px; scrollbar-width:thin; cursor:grab; flex:1; min-height:0;
 }
 .card-track { overscroll-behavior-x:none; align-items:flex-start; }
 .timeline-item { flex:0 0 var(--card-width); display:flex; flex-direction:column; gap:5px; min-width:0; transition:flex-basis .25s ease; }
@@ -335,6 +335,8 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 .node-card-top { display:flex; align-items:center; gap:6px; min-width:0; }
 .mainline-badge { margin-left:auto; padding:2px 7px; border-radius:999px; font-size:10px; font-weight:900;
   letter-spacing:.4px; background:#21413f; color:var(--accent2); border:1px solid var(--accent2); vertical-align:1px; }
+.check-badge { margin-left:auto; padding:2px 7px; border-radius:999px; font-size:10px; font-weight:900; letter-spacing:.4px; background:#5a1f24; color:#ffb4ab; border:1px solid #e5534b; }
+.check-badge + .mainline-badge { margin-left:0; }
 .card-branch-nav { min-height:36px; padding:0 10px; font-size:12px; font-weight:800; }
 .node-card {
   flex:0 0 var(--card-width); min-width:0; padding:7px;
@@ -1876,10 +1878,14 @@ function getGameStatus() {
 function renderStatus() {
   const displayedTurn = chess.turn();
   const sideToMove = displayedTurn==="w" ? "White" : "Black";
-  $("turnLabel").textContent = sideToMove.toUpperCase() + " TO MOVE";
+  const statusText = getGameStatus();
+  const turnText = statusText === "Checkmate"
+    ? "CHECKMATE \u00b7 " + (displayedTurn==="w" ? "BLACK" : "WHITE") + " WINS"
+    : sideToMove.toUpperCase() + " TO MOVE" + (statusText ? " \u00b7 " + statusText.toUpperCase() : "");
+  $("turnLabel").textContent = turnText;
   $("turnLabel").className = "header-turn-label " + (displayedTurn==="w" ? "white-to-move" : "black-to-move");
-  $("gameStatus").textContent = getGameStatus();
-  $("orientationTurn").textContent = sideToMove.toUpperCase() + " TO MOVE";
+  $("gameStatus").textContent = statusText;
+  $("orientationTurn").textContent = turnText;
   $("orientationTurn").className = "orientation-turn " + (displayedTurn==="w" ? "white-to-move" : "black-to-move");
 
   const atRoot = currentId===rootId;
@@ -2241,6 +2247,13 @@ function renderNodeCard(n, goalEntry = null, playable = false) {
     top.appendChild(flag);
   }
 
+  const posStatus = getPositionInfo(n.fen)?.status || "";
+  if (posStatus) {
+    const badge = document.createElement("span");
+    badge.className = "check-badge";
+    badge.textContent = posStatus;
+    top.appendChild(badge);
+  }
   const foot = document.createElement("span");
   foot.className = "node-card-foot";
   const turn = n.fen.split(" ")[1] === "b" ? "Black to move" : "White to move";
@@ -2249,10 +2262,13 @@ function renderNodeCard(n, goalEntry = null, playable = false) {
     // matching the main-board pill. Cards face the side to move.
     const black = n.fen.split(" ")[1] === "b";
     foot.classList.add("hero-pill", black ? "black" : "white");
-    foot.textContent = (n.result ? "GAME ENDED" : black ? "BLACK TO MOVE" : "WHITE TO MOVE") +
+    foot.textContent = (posStatus === "CHECKMATE"
+        ? "CHECKMATE \u00b7 " + (black ? "WHITE" : "BLACK") + " WINS"
+        : (n.result ? "GAME ENDED" : black ? "BLACK TO MOVE" : "WHITE TO MOVE") +
+          (posStatus ? " \u00b7 " + posStatus : "")) +
       " \u00b7 " + (black ? "BLACK AT BOTTOM" : "WHITE AT BOTTOM");
   } else {
-    foot.textContent = active ? "Current position" : n.result ? "Game ended" : turn;
+    foot.textContent = posStatus ? posStatus.charAt(0) + posStatus.slice(1).toLowerCase() + " \u00b7 " + turn : active ? "Current position" : n.result ? "Game ended" : turn;
   }
   const boardEl = playable ? renderNodeBoard(n,true) : renderMiniBoard(n,true);
   // Last-move arrow on every card; queued premove arrows (numbered) on
@@ -2694,7 +2710,7 @@ function renderCardView(revealCurrent = false) {
     });
     bar.appendChild(chip);
   });
-  row.append(head,hint,bar,track);
+  row.append(head,bar,track);
   view.appendChild(row);
   track.scrollLeft = savedScroll;
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
