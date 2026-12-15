@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.45.0</title>
+<title>Chess the Infinity v1.45.1</title>
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
 <script src="vendor/pgn-parser.js"></script>
@@ -183,9 +183,7 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 }
 /* One shared chip style for side / turn / map so the banner reads as a set. */
 .orientation-banner .orientation-side,
-.orientation-banner .orientation-turn,
-.orientation-banner .orientation-map .white-chip,
-.orientation-banner .orientation-map .black-chip {
+.orientation-banner .orientation-turn {
   display:inline-flex;
   align-items:center;
   justify-content:center;
@@ -208,16 +206,6 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
   font-weight:900;
   letter-spacing:.8px;
 }
-.orientation-banner .orientation-map {
-  display:flex;
-  align-items:center;
-  justify-content:flex-end;
-  justify-self:end;
-  gap:5px;
-  flex-wrap:nowrap;
-  color:var(--muted);
-  font-size:11px;
-}
 .orientation-banner .white-chip,
 .orientation-banner .orientation-turn.white-to-move {
   background:#fff;
@@ -234,7 +222,6 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
   .orientation-banner { grid-template-columns:1fr; justify-items:stretch; }
   .orientation-banner .orientation-side,
   .orientation-banner .orientation-turn { justify-self:stretch; }
-  .orientation-banner .orientation-map { justify-self:center; justify-content:center; }
 }
 .toolbar {
   display:flex;
@@ -700,7 +687,6 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; }
   .orientation-banner { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:4px; font-size:11px; padding:5px 7px; }
   .orientation-banner .orientation-side { justify-self:stretch; }
   .orientation-banner .orientation-turn { justify-self:stretch; }
-  .orientation-banner .orientation-map { display:none; }
   .board-controls-header .header-turn-label { display:none; }
   .tree-toolbar button,.board-controls-header button,.engine-controls button,.engine-controls select,.toolbar button {
     min-height:42px; font-size:13px;
@@ -759,11 +745,6 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; }
     <div class="orientation-banner" id="orientationBanner" role="status" aria-live="polite">
       <span class="orientation-side white-chip" id="orientationSide">WHITE AT BOTTOM</span>
       <span class="orientation-turn" id="orientationTurn">WHITE TO MOVE</span>
-      <span class="orientation-map" id="orientationMap">
-        <span class="white-chip">TOP: BLACK</span>
-        <span aria-hidden="true">↓</span>
-        <span class="black-chip">BOTTOM: WHITE</span>
-      </span>
     </div>
     <div class="board-area" id="boardArea">
       <div class="board" id="board" role="group" aria-label="Chessboard. Tab to a square, use arrow keys to move between squares, and press Enter or Space to select a piece or destination."></div>
@@ -1712,9 +1693,6 @@ function renderBoard() {
     : "White side at bottom · files a → h";
   $("orientationSide").textContent = flipped ? "BLACK AT BOTTOM" : "WHITE AT BOTTOM";
   $("orientationSide").className = flipped ? "orientation-side black-chip" : "orientation-side white-chip";
-  $("orientationMap").innerHTML = flipped
-    ? '<span class="white-chip">TOP: WHITE</span><span aria-hidden="true">↓</span><span class="black-chip">BOTTOM: BLACK</span>'
-    : '<span class="black-chip">TOP: BLACK</span><span aria-hidden="true">↓</span><span class="white-chip">BOTTOM: WHITE</span>';
 
   // Rebuilding squares would otherwise drop keyboard focus to <body> after
   // selection, navigation, theme preview, or a move.
