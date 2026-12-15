@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.41.0</title>
+<title>Chess the Infinity v1.41.1</title>
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
 <script src="vendor/pgn-parser.js"></script>
@@ -80,8 +80,10 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 .board-controls-header { flex-wrap:wrap; }
 .board-controls-header > div:first-child { flex:1 1 auto; min-width:0; }
 .board-controls-header .header-spacer { display:none; }
-.header-turn-label { flex:1 0 auto; text-align:center; font-size:13px; font-weight:750; white-space:nowrap; color:var(--text); }
+.header-turn-label { flex:1 0 auto; min-width:118px; text-align:center; font-size:13px; font-weight:750; white-space:nowrap; color:var(--text); }
 .board-controls-header button { flex-shrink:0; }
+.board-controls-header .nav-arrow { width:40px; height:40px; min-width:40px; min-height:40px; padding:0; font-size:18px; line-height:1; }
+.board-controls-header #autoFlipBtn { min-width:104px; }
 .panel-title { font-weight:750; }
 .board-area {
   flex:1; min-height:0; display:flex; align-items:center;
@@ -816,6 +818,8 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; }
       </div>
       <div class="header-spacer"></div>
       <strong id="turnLabel" class="header-turn-label">White to move</strong>
+      <button id="backBtn" class="nav-arrow" title="Go to parent position" aria-label="Back to parent position">←</button>
+      <button id="forwardBtn" class="nav-arrow" title="Follow the first child branch" aria-label="Forward to child position">→</button>
       <button id="flipBtn" title="Flip the board orientation">Flip Board</button>
       <button id="autoFlipBtn" title="Automatically orient the board toward the side to move">Auto Flip: Off</button>
       
@@ -847,8 +851,6 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; }
       </div>
       <div id="pgnDetails" class="pgn-details"></div>
       <div class="toolbar">
-        <button id="backBtn" title="Go to parent position">← Back</button>
-        <button id="forwardBtn" title="Follow the first child branch">Forward →</button>
         <button id="deleteBtn" class="danger" title="Delete all branches after this position">Delete Future</button>
         <button id="resignBtn" class="danger" title="Resign for the side to move">Resign</button>
         <button id="drawBtn" title="Agree to a draw">Draw</button>
@@ -2588,6 +2590,10 @@ function applyTreeTransform() {
 // world point under the cursor stays anchored throughout. Pan and
 // instant centering cancel the animation so nothing fights the user.
 let zoomAnim = null; // {raf, targetScale, targetX, targetY}
+// Until init finishes, transforms apply instantly: on load renderTree
+// fits the tree and then focusNode zooms to the current card; animating
+// both made reloads visibly zoom out and back in.
+let suppressZoomAnimation = true;
 function cancelZoomAnimation() {
   if (!zoomAnim) return;
   cancelAnimationFrame(zoomAnim.raf);
@@ -2596,7 +2602,7 @@ function cancelZoomAnimation() {
 function animateTreeTransform(targetScale,targetX,targetY) {
   treeHasFit = true;
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  if (reduced || typeof requestAnimationFrame !== "function") {
+  if (suppressZoomAnimation || reduced || typeof requestAnimationFrame !== "function") {
     cancelZoomAnimation();
     treeScale = targetScale; treeX = targetX; treeY = targetY;
     applyTreeTransform();
@@ -3446,10 +3452,20 @@ else {
 
 applyAppearanceCss(appearanceStore.current);
 refreshAppearanceSelects();
-requestAnimationFrame(() => {
+// Position on the current card synchronously (still suppressed/instant)
+// so the first paint already shows the final transform; only fall back
+// to rAF if the viewport has no size yet.
+if ($("treeViewport").clientWidth && $("treeViewport").clientHeight) {
   if (!treeHasFit) fitTree();
   focusNode(currentId);
-});
+  suppressZoomAnimation = false;
+} else {
+  requestAnimationFrame(() => {
+    if (!treeHasFit) fitTree();
+    focusNode(currentId);
+    suppressZoomAnimation = false;
+  });
+}
 
 if (window.isSecureContext && location.protocol !== "file:" && "serviceWorker" in navigator) {
   // When a new worker takes over, reload once so the page and its scripts
