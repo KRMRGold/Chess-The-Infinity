@@ -357,6 +357,7 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
   padding:5px 4px 8px; scroll-snap-type:x proximity; scrollbar-width:thin;
 }
 .current-line .card-track { overscroll-behavior-x:none; }
+.current-line .card-track::before,
 .current-line .card-track::after {
   content:""; flex:0 0 max(0px,calc((100% - var(--card-width))/2 - 8px));
 }
@@ -2590,18 +2591,23 @@ function focusNodeContext(id) {
   const right=Math.max(...points.map(p => p.x+NODE_W/2));
   const top=Math.min(...points.map(p => p.y-NODE_H/2));
   const bottom=Math.max(...points.map(p => p.y+NODE_H/2));
-  const boxW=Math.max(1,right-left);
-  const boxH=Math.max(1,bottom-top);
+  // Center the node itself in the viewport (Current Position, Starting
+  // Position, and Longest Path all land here). The zoom still fits the
+  // surrounding context: scale from the farthest context edge measured
+  // from the node, so context stays visible around the centered node
+  // instead of the context box being centered and the node off to a side.
+  const nodeX=layout[id].x+offsetX;
+  const nodeY=layout[id].y+offsetY;
+  const boxW=Math.max(1,2*Math.max(nodeX-left,right-nodeX));
+  const boxH=Math.max(1,2*Math.max(nodeY-top,bottom-nodeY));
   const margin=18;
   const availableW=Math.max(1,vp.clientWidth-margin*2);
   const availableH=Math.max(1,vp.clientHeight-margin*2);
   const targetScale=Math.min(1.9,availableW/boxW,availableH/boxH);
   treeScale=Math.max(MIN_TREE_SCALE,targetScale);
 
-  const centerX=(left+right)/2;
-  const centerY=(top+bottom)/2;
-  treeX=vp.clientWidth/2-centerX*treeScale;
-  treeY=vp.clientHeight/2-centerY*treeScale;
+  treeX=vp.clientWidth/2-nodeX*treeScale;
+  treeY=vp.clientHeight/2-nodeY*treeScale;
   treeHasFit=true;
   applyTreeTransform();
 }
