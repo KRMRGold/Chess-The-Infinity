@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.52.0</title>
+<title>Chess the Infinity v1.52.1</title>
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
 <script src="vendor/pgn-parser.js"></script>
@@ -2580,6 +2580,12 @@ function renderTree() {
   svg.innerHTML = "";
 
   const {layout,minX,maxX,minY,maxY} = computeTreeLayout();
+  // Main line = first move-child path from the root (like Cards showed).
+  const mainlineIds = new Set();
+  for (let n = nodes[rootId]; n; ) {
+    mainlineIds.add(n.id);
+    n = (n.children || []).map(id => nodes[id]).find(child => child?.move);
+  }
   const offsetX = TREE_PAD-minX;
   const offsetY = TREE_PAD-minY;
 
@@ -2661,11 +2667,21 @@ function renderTree() {
       badge.textContent=positionStatus;
       move.appendChild(badge);
     }
+    if (mainlineIds.has(n.id) && n.id !== rootId) {
+      const badge=document.createElement("span");
+      badge.className="mainline-badge";
+      badge.textContent="MAIN LINE";
+      move.appendChild(badge);
+    }
     const boardEl = renderNodeBoard(n);
     {
       const layer = document.createElement("div");
       layer.className = "card-arrow-layer";
       layer.setAttribute("aria-hidden","true");
+      if (n.move) {
+        addBoardArrow(layer,n.move,"last-move-arrow",undefined,
+          n.fen.split(" ")[1] === "b");
+      }
       if (n.id === currentId && premoveQueue.length) {
         const flippedBoard = n.fen.split(" ")[1] === "b";
         premoveQueue.forEach((move,index) =>
