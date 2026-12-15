@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.41.1</title>
+<title>Chess the Infinity v1.41.2</title>
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
 <script src="vendor/pgn-parser.js"></script>
@@ -319,7 +319,7 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
   user-select:none;
 }
 .tree-toolbar button { padding:7px 10px; min-height:34px; font-size:13px; font-weight:650; border-radius:7px; }
-.tree-toolbar .icon-btn { min-width:36px; padding:7px 8px; }
+.tree-toolbar .icon-btn { min-width:36px; padding:7px 8px; font-size:15px; line-height:1; }
 .segmented { gap:2px; }
 .segmented button { border-color:transparent; background:transparent; color:var(--muted); }
 .segmented button:hover:not(:disabled) { background:#262b3d; color:var(--text); }
@@ -818,8 +818,8 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; }
       </div>
       <div class="header-spacer"></div>
       <strong id="turnLabel" class="header-turn-label">White to move</strong>
-      <button id="backBtn" class="nav-arrow" title="Go to parent position" aria-label="Back to parent position">←</button>
-      <button id="forwardBtn" class="nav-arrow" title="Follow the first child branch" aria-label="Forward to child position">→</button>
+      <button id="backBtn" class="nav-arrow" title="Go to parent position" aria-label="Back to parent position">◀</button>
+      <button id="forwardBtn" class="nav-arrow" title="Follow the first child branch" aria-label="Forward to child position">▶</button>
       <button id="flipBtn" title="Flip the board orientation">Flip Board</button>
       <button id="autoFlipBtn" title="Automatically orient the board toward the side to move">Auto Flip: Off</button>
       
@@ -867,9 +867,8 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; }
         <button id="goalViewBtn" class="view-button" title="Show only fork, flagged, and target positions" aria-pressed="false">Goal</button>
       </div>
       <div class="toolbar-group" role="group" aria-label="Navigate">
-        <span class="toolbar-group-label" aria-hidden="true">Go</span>
-        <button id="treeBackBtn" title="Go to the parent position">← Back</button>
-        <button id="treeForwardBtn" title="Follow the child with the deepest continuation">Forward →</button>
+        <button id="treeBackBtn" title="Go to the parent position">◀ Back</button>
+        <button id="treeForwardBtn" title="Follow the child with the deepest continuation">Forward ▶</button>
         <button id="startPositionBtn" title="Return to the starting position">Start</button>
         <button id="currentPositionBtn" title="Bring the current position into view">Current</button>
         <button id="longestBtn" title="Jump to a deepest leaf in the tree">Longest</button>
@@ -882,8 +881,8 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; }
       </div>
       <div class="toolbar-group" role="group" aria-label="Flags">
         <button id="toggleFlagBtn" title="Flag or unflag the selected position">⚑ Flag</button>
-        <button id="previousFlagBtn" class="icon-btn" title="Go to the previous flagged position" aria-label="Previous flag">←</button>
-        <button id="nextFlagBtn" class="icon-btn" title="Go to the next flagged position" aria-label="Next flag">→</button>
+        <button id="previousFlagBtn" class="icon-btn" title="Go to the previous flagged position" aria-label="Previous flag">◀</button>
+        <button id="nextFlagBtn" class="icon-btn" title="Go to the next flagged position" aria-label="Next flag">▶</button>
         <select id="flagList" aria-label="Flagged positions" title="Jump directly to a flagged position"><option value="">Flag list (0)</option></select>
       </div>
       <div class="toolbar-group layout-group" role="group" aria-label="Tree layout and zoom">
