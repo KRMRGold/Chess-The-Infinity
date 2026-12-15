@@ -157,6 +157,53 @@
     };
   }
 
+  /*
+   * A fork (branch-start) node has at least two move continuations. Result
+   * children (draw/resignation records) do not count: they are terminal
+   * records, not alternative lines to explore.
+   */
+  function isForkNode(nodes, node) {
+    if (!nodes || !node || !Array.isArray(node.children)) return false;
+    let moveChildren = 0;
+    for (const childId of node.children) {
+      const child = nodes[childId];
+      if (child && !child.result && child.move) moveChildren += 1;
+    }
+    return moveChildren >= 2;
+  }
+
+  /*
+   * Goal View entries in tree order: fork nodes, flagged nodes, and the
+   * pinned node, deduplicated (one entry per node, with every property it
+   * has marked). Traversal is iterative and cycle-safe; unreachable or
+   * missing nodes are skipped. The tree is not modified.
+   */
+  function selectGoalNodes(nodes, rootId, pinnedId) {
+    const entries = [];
+    if (!nodes || !nodes[rootId]) return entries;
+    const visited = new Set();
+    const stack = [rootId];
+    while (stack.length) {
+      const id = stack.pop();
+      const node = nodes[id];
+      if (!node || visited.has(id)) continue;
+      visited.add(id);
+      const fork = isForkNode(nodes, node);
+      const flagged = node.flagged === true;
+      const pinned = pinnedId != null && id === pinnedId;
+      if (fork || flagged || pinned) entries.push({ node, fork, flagged, pinned });
+      const children = Array.isArray(node.children) ? node.children : [];
+      for (let i = children.length - 1; i >= 0; i -= 1) stack.push(children[i]);
+    }
+    return entries;
+  }
+
+  // A pinned id is only kept when it names an existing node; anything else
+  // (missing in old saves, stale after import/deletion) becomes null.
+  function validPinnedId(nodes, pinnedId) {
+    return typeof pinnedId === "string" && nodes && nodes[pinnedId] ? pinnedId : null;
+  }
+
   return {
     normalizePromotion,
     sameMove,
@@ -164,5 +211,8 @@
     safeNextId,
     normalizePlyRelationships,
     parseFenPosition,
+    isForkNode,
+    selectGoalNodes,
+    validPinnedId,
   };
 });
