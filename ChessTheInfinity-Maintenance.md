@@ -1,6 +1,7 @@
 # Chess the Infinity
 ## Maintenance Document v1.8.0
 
+
 - **Document version:** 1.7.0
 - **Current accepted local application:** 1.34.3
 - **Current candidate application:** 1.40.0 in `index.html` (smooth animated scroll zoom, regrouped tree toolbar; drag ghost/stress results merged in v1.39.2)
