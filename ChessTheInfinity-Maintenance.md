@@ -1,7 +1,7 @@
 # Chess the Infinity
-## Maintenance Document v1.6.7
+## Maintenance Document v1.6.8
 
-- **Document version:** 1.6.7
+- **Document version:** 1.6.8
 - **Current accepted local application:** 1.34.3
 - **Prior baseline:** 1.32.0, recoverable from commit `a4929e6`.
 - **Current implementation filename:** `index.html`
@@ -191,6 +191,7 @@ Difficulty is a planning estimate relative to the app. Scale: 1 easy, 2 manageab
 
 | Feature | Estimated difficulty | Main work and risks |
 |---|---:|---|
+| Playable chessboard nodes in Tree View | 3–4/5 | Render full graphical chess pieces inside each position node; allow direct legal moves from any nonterminal node, preserving existing branches, navigation, and shared game state. See the proposed design and acceptance checks in section 9. |
 | Goal view: branch starts and flagged nodes | 2–3/5 | Add a focused view/filter that shows only branch-start nodes and flagged nodes, to help the user review important alternatives for a goal. A node that is both a branch start and flagged should not appear as a confusing duplicate. Selecting a result must select the actual node and update the playable board. Define whether the view combines both categories by default and how it handles the root/current node. |
 | Existing White/Black node-tree filtering idea | 2/5 | Retain as a possible future view/filter, but clarify whether White/Black means the side that moved, the side to move, or node color before implementation. Keep the active node easy to locate and do not mutate the tree. |
 | Last-known target position and progression toward it | 3–4/5 | Define what “camera” means in the UI, persist the target if desired, and provide forward/back progression along its path when the active node belongs to that tree. Specify behavior when the user jumps to a different branch or the target is deleted. |
@@ -229,6 +230,27 @@ For every feature:
 - Record tests as **source checked**, **runtime tested**, or **user-confirmed**. These are different confidence levels.
 
 Additional feature-specific acceptance tests:
+
+### Playable chessboard nodes in Tree View (proposed)
+
+**Goal:** Make the tree itself a playable chess canvas. Use the Muse demonstration as the visual reference, with recognizable graphical chess pieces rather than letter tokens. Chesstrie-inspired exploration should allow playing directly from an earlier position without a separate branching action.
+
+- Render a full 8×8 board from each node's stored FEN, using the application's existing piece renderer/theme where practical. Keep move notation or Start below the board, subtle rounded node frames, visible connecting lines, and a distinguishable selected-node glow. Preserve flags and terminal-result indicators.
+- Allow click/tap and drag-and-drop moves directly within any nonterminal board node, including earlier positions and alternate branches. In manual play, either side can be played according to the position's side to move.
+- Validate from the source node's position using the existing chess.js rules and shared move/branch pipeline; preserve the original node. A new legal continuation creates a child; replaying the same move from the same parent selects the existing child (including promotion identity). Illegal/canceled moves do not create nodes. Preserve all other branches.
+- Synchronize active node, main board, history, Card View, persistence and engine state. Follow the newly active node at the current zoom. Keep the main board available; any later layout changes are separate decisions.
+- Keep canvas panning/zoom distinct from piece dragging and selection. Preserve accessible touch/click interaction; at small zoom levels, refine how board play remains usable without accidental gestures. Preserve terminal-position behavior, promotion, orientation, and existing engine navigation/cancellation rules.
+- Explore node board size, spacing, rounded borders, selected-node emphasis, connector curvature and optional dotted canvas through shared theme properties or a reversible preview. Reuse existing visual conventions and avoid forcing the Muse look on every theme.
+
+**Prior art:** [Chesstrie](https://www.chesstrie.com/) for interactive repertoire tries and contextual board previews; [Chesstree.net](https://www.chesstree.net/about.php) for generating a tree through chessboard moves. These are reference patterns, not claims that either implements the exact direct-play-on-every-node interaction.
+
+**Acceptance checks (future implementation):**
+- Every visible board node renders the correct position with graphical pieces and clear move labels.
+- Play a legal move directly from the root, then return and play a different move; both child branches survive. Replay an existing continuation and verify no duplicate is created.
+- Verify moves from non-current nodes, both sides in manual mode, promotion, castling, en passant, invalid/canceled drops, and terminal nodes.
+- Verify synchronized main board, history, flags, Card View, autosave and JSON round-trip; no changes to the saved tree schema are required by this proposal.
+- Verify pan/zoom, auto-follow, orientation, touch/keyboard usability and performance on representative larger trees. Refine density and interaction thresholds before implementation.
+- Status: backlog/design proposal only; no implementation or runtime verification.
 
 ### Earlier Card View proposal: alternate rows above and below
 
@@ -365,7 +387,7 @@ When the user declares the app complete to the desired scope:
 
 ## Current Status
 
-- **Maintenance document:** v1.6.7 (stored at the stable path `ChessTheInfinity-Maintenance.md`; older revisions remain in Git history, not as separate files).
+- **Maintenance document:** v1.6.8 (stored at the stable path `ChessTheInfinity-Maintenance.md`; older revisions remain in Git history, not as separate files).
 - **Current accepted local application:** v1.34.3 in `index.html`. The user reviewed the changes and reported they look good.
 - **Current source:** [index.html](./index.html).
 - **Historical user confirmation:** the user tested node flagging in v1.32.0 and reported that it worked pretty well.
@@ -380,7 +402,7 @@ When the user declares the app complete to the desired scope:
 - **Deferred idea:** White/Black node-tree filtering remains a possible future feature; its exact meaning must be clarified before implementation.
 - **Offline availability:** local folder use and cached hosted use passed Chrome checks. Physical mobile browser behavior remains unverified.
 - **Deployment:** GitHub Pages deployment run #11 succeeded on November 3, 2026, for commit `1196beea82b4200086de3c8038e0ab5606a43c57`. The Actions history shows automatic deployment runs following updates to `main`. The accepted v1.34.3 changes are local and have not been deployed from this checkout.
-- **Current feature queue:** Goal View, target-position progression, optional computer-vs-computer spectator play, and possible multiplayer.
+- **Current feature queue:** Playable chessboard nodes (priority not yet assigned), Goal View, target-position progression, optional computer-vs-computer spectator play, and possible multiplayer.
 
 - **Earlier design proposal:** branch-centered Card View with the current branch in a central left/right row and independently horizontally scrollable alternate-branch rows above and below. See “Earlier Card View proposal: alternate rows above and below” and its acceptance checks. Candidate v1.34.0 implements the current line at the top with alternates below.
 - **Application source:** `index.html`, `pgn-import.js`, `offline.js`, and the bundled scripts in `vendor/`.
