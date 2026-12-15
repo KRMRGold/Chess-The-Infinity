@@ -267,7 +267,19 @@
     return parentId && nodes[parentId] ? parentId : null;
   }
 
+  /*
+   * Which side the computer controls: "" is manual play, "w"/"b" is the
+   * single-computer opponent, and "both" is computer-vs-computer spectator
+   * play. Pausing hands the turn back to the user in every mode (manual
+   * takeover / branch exploration) until explicitly resumed.
+   */
+  function computerControlsTurn(computerColor, paused, turn) {
+    if (!computerColor || paused) return false;
+    return computerColor === "both" || computerColor === turn;
+  }
+
   return {
+    computerControlsTurn,
     normalizePromotion,
     sameMove,
     findExistingMoveChild,

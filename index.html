@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.38.2</title>
+<title>Chess the Infinity v1.39.0</title>
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
 <script src="vendor/pgn-parser.js"></script>
@@ -373,7 +373,6 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 .node-card.target { border-color:#f0a35e; box-shadow:inset 0 0 0 1px #f0a35e; }
 .node-card.active.target { box-shadow:inset 0 0 0 2px var(--accent2); }
 .tree-node.target { outline:3px dashed #f0a35e; outline-offset:3px; }
-.target-progress { align-self:center; color:var(--muted); font-size:12px; font-weight:700; white-space:nowrap; }
 .node-badges { display:flex; flex-wrap:wrap; gap:4px; }
 .node-badge { font-size:10px; font-weight:800; letter-spacing:.02em; padding:2px 6px; border-radius:999px; border:1px solid var(--line); color:var(--muted); }
 .node-badge.fork { color:#c9b8ff; border-color:#9b83ed; }
@@ -779,6 +778,7 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; backdrop-filter:blur(
           <option value="">Manual play</option>
           <option value="w">Computer plays White</option>
           <option value="b">Computer plays Black</option>
+          <option value="both">Computer plays Both Sides</option>
         </select>
         <select id="engineLevel" aria-label="Computer difficulty">
           <option value="2">Easy</option>
@@ -789,6 +789,7 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; backdrop-filter:blur(
           <button id="engineHintBtn">Suggest Move</button>
           <div id="engineStatus" class="engine-status" role="status"></div>
         </div>
+        <button id="enginePauseBtn" hidden>Pause Computer</button>
         <button id="engineResumeBtn" hidden>Resume Computer</button>
       </div>
       <div class="move-info">
@@ -825,7 +826,6 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; backdrop-filter:blur(
       <button id="gotoTargetBtn" title="Jump to the target position" disabled>Go to Target</button>
       <button id="targetBackBtn" title="Step back along the target path toward the start" disabled>◀ Toward Start</button>
       <button id="targetForwardBtn" title="Step forward along the target path" disabled>Toward Target ▶</button>
-      <span class="target-progress" id="targetProgress" aria-live="polite"></span>
       <button id="toggleFlagBtn" title="Flag or unflag the selected position">⚑ Flag Position</button>
       <button id="previousFlagBtn" title="Go to the previous flagged position">← Previous Flag</button>
       <button id="nextFlagBtn" title="Go to the next flagged position">Next Flag →</button>
@@ -964,6 +964,9 @@ const TREE_PAD = 16;
 const MIN_TREE_SCALE = .003;
 const MAX_TREE_SCALE = 4;
 const MIN_COMPUTER_MOVE_MS = 700;
+// Spectator play paces moves a little slower so each position can be read
+// before the next search lands (search time counts toward the delay).
+const MIN_BOTH_SIDES_MOVE_MS = 1500;
 
 const DIRECTIONS = [
   {label:"Top-Down ↓",key:"down"},
@@ -1177,22 +1180,8 @@ function renderTargetControls() {
   gotoBtn.title = targetId
     ? "Jump to the target position ("+flagLabel(nodes[targetId])+")"
     : "No target is set yet";
-  const progress = treeUtils.targetProgress(nodes,currentId,targetId);
   $("targetBackBtn").disabled = !treeUtils.targetStep(nodes,currentId,targetId,-1);
   $("targetForwardBtn").disabled = !treeUtils.targetStep(nodes,currentId,targetId,1);
-  const readout=$("targetProgress");
-  if (!progress) {
-    readout.textContent = "";
-  } else if (currentId === targetId) {
-    readout.textContent = "🎯 Target reached: "+flagLabel(nodes[targetId])+
-      " ("+progress.total+" of "+progress.total+" steps)";
-  } else if (progress.onPath) {
-    readout.textContent = "🎯 Target: "+flagLabel(nodes[targetId])+
-      " — step "+progress.index+" of "+progress.total;
-  } else {
-    readout.textContent = "🎯 Target: "+flagLabel(nodes[targetId])+
-      " — off target path (joins at "+flagLabel(nodes[progress.joinId])+")";
-  }
 }
 
 function navigateFlag(direction) {
@@ -1691,7 +1680,19 @@ function commitMove(input,computer = false) {
   }
   currentId = node.id;
   lastMove = {from:move.from,to:move.to,computer};
-  if (computer) engineMessage = "Computer played " + move.san;
+  if (computer) {
+    engineMessage = "Computer played " + move.san +
+      (chess.game_over() ? " · Game over" : "");
+  } else if (computerColor === "both") {
+    // Manual takeover: playing a move yourself (only possible while the
+    // spectator play is paused) ends computer-vs-computer cleanly instead
+    // of leaving it paused over your game. resetEnginePosition() above has
+    // already discarded any pending engine search/result.
+    computerColor = "";
+    enginePaused = false;
+    $("engineSide").value = "";
+    engineMessage = "";
+  }
   selectedSquare = null;
   legalTargets = [];
   if (autoFlip) flipped = chess.turn()==="b";
@@ -1741,6 +1742,7 @@ function renderStatus() {
   const displayedTurn = chess.turn();
   const sideToMove = displayedTurn==="w" ? "White" : "Black";
   $("turnLabel").textContent = sideToMove + " to move";
+  $("gameStatus").textContent = getGameStatus();
   $("orientationTurn").textContent = sideToMove.toUpperCase() + " TO MOVE";
   $("orientationTurn").className = "orientation-turn " + (displayedTurn==="w" ? "white-to-move" : "black-to-move");
 
@@ -1778,12 +1780,13 @@ function renderAll() {
 }
 
 function isComputerTurn() {
-  return Boolean(computerColor && !enginePaused && chess.turn() === computerColor);
+  return treeUtils.computerControlsTurn(computerColor,enginePaused,chess.turn());
 }
 
 function renderEngineControls() {
   const terminal = Boolean(currentNode().result) || chess.game_over();
   $("engineHintBtn").disabled = terminal || Boolean(engineSearch) || isComputerTurn();
+  $("enginePauseBtn").hidden = !(computerColor && !enginePaused && !terminal);
   $("engineResumeBtn").hidden = !(computerColor && enginePaused && !terminal);
   $("engineStatus").textContent = engineMessage || (computerColor && enginePaused && !terminal ? "Computer paused" : "");
 }
@@ -1815,6 +1818,10 @@ function startComputerTurn() {
 
 function requestEngineMove(suggestion) {
   if (currentNode().result || chess.game_over()) return;
+  // In Both Sides play the next search starts immediately; keep the move
+  // just played in the status instead of replacing it with "thinking…".
+  const lastPlayed = !suggestion && engineMessage.startsWith("Computer played ")
+    ? engineMessage : "";
   resetEnginePosition();
   renderBoard();
   const position = currentNode();
@@ -1833,7 +1840,8 @@ function requestEngineMove(suggestion) {
     const worker = new Worker(url);
     const search = {worker,url,timeout:setTimeout(() => fail("Computer search timed out. Try a lower difficulty."),12000)};
     engineSearch = search;
-    engineMessage = suggestion ? "Finding a suggestion…" : "Computer thinking…";
+    engineMessage = suggestion ? "Finding a suggestion…"
+      : lastPlayed ? lastPlayed + " · Computer thinking…" : "Computer thinking…";
     renderEngineControls();
 
     worker.addEventListener("error",event => {
@@ -1869,7 +1877,8 @@ function requestEngineMove(suggestion) {
       } else {
         clearTimeout(search.timeout);
         releaseEngineWorker(search);
-        const delay = Math.max(0,MIN_COMPUTER_MOVE_MS - (performance.now() - startedAt));
+        const minMoveMs = computerColor === "both" ? MIN_BOTH_SIDES_MOVE_MS : MIN_COMPUTER_MOVE_MS;
+        const delay = Math.max(0,minMoveMs - (performance.now() - startedAt));
         search.timeout = setTimeout(() => {
           if (engineSearch === search && currentNode() === position) {
             commitMove({from,to,promotion},true);
@@ -1903,6 +1912,16 @@ $("engineLevel").addEventListener("change",() => {
   else startComputerTurn();
 });
 $("engineHintBtn").addEventListener("click",() => requestEngineMove(true));
+$("enginePauseBtn").addEventListener("click",() => {
+  // Pausing discards any in-flight search and any move still waiting out
+  // its pacing delay, so no stray engine move lands afterwards.
+  enginePaused = true;
+  resetEnginePosition();
+  selectedSquare = null;
+  legalTargets = [];
+  renderBoard();
+  renderEngineControls();
+});
 $("engineResumeBtn").addEventListener("click",() => {
   enginePaused = false;
   selectedSquare = null;
