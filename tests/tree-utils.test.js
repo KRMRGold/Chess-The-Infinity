@@ -6,7 +6,6 @@ const {
   findExistingMoveChild,
   isForkNode,
   selectGoalNodes,
-  validPinnedId,
   validTargetId,
   pathToNode,
   targetProgress,
@@ -131,47 +130,34 @@ test("isForkNode counts move children only, not result records", () => {
   assert.equal(isForkNode(null, nodes.n1), false);
 });
 
-test("selectGoalNodes dedupes fork/flagged/pinned in tree order", () => {
+test("selectGoalNodes dedupes fork/flagged in tree order", () => {
   const nodes = goalTree();
-  const entries = selectGoalNodes(nodes, "n1", "n2");
+  const entries = selectGoalNodes(nodes, "n1");
   assert.deepEqual(entries.map(e => e.node.id), ["n1", "n2"]);
   assert.deepEqual(
-    entries.map(e => [e.fork, e.flagged, e.pinned]),
-    [[true, false, false], [false, true, true]],
-    "flagged+pinned node appears once with both properties");
-  // Pinned leaf is included even when neither fork nor flagged.
-  assert.deepEqual(selectGoalNodes(nodes, "n1", "n3").map(e => e.node.id),
-    ["n1", "n2", "n3"]);
-  // No pin, no flags, no forks: empty.
+    entries.map(e => [e.fork, e.flagged]),
+    [[true, false], [false, true]],
+    "flagged node appears once with its properties");
+  // No flags, no forks, no target: empty.
   const plain = { n1: node("n1", null, null, { children: ["n2"] }),
                   n2: node("n2", "n1", { from: "e2", to: "e4" }) };
-  assert.deepEqual(selectGoalNodes(plain, "n1", null), []);
-  assert.deepEqual(selectGoalNodes(nodes, "missing", null), []);
-  assert.deepEqual(selectGoalNodes(null, "n1", null), []);
-});
-
-test("validPinnedId keeps only ids naming an existing node", () => {
-  const nodes = goalTree();
-  assert.equal(validPinnedId(nodes, "n3"), "n3");
-  assert.equal(validPinnedId(nodes, "n99"), null, "stale id dropped");
-  assert.equal(validPinnedId(nodes, undefined), null, "old saves have no pin");
-  assert.equal(validPinnedId(nodes, null), null);
-  assert.equal(validPinnedId(nodes, 3), null);
-  assert.equal(validPinnedId(null, "n1"), null);
+  assert.deepEqual(selectGoalNodes(plain, "n1"), []);
+  assert.deepEqual(selectGoalNodes(nodes, "missing"), []);
+  assert.deepEqual(selectGoalNodes(null, "n1"), []);
 });
 
 test("selectGoalNodes includes the target, deduped with its other properties", () => {
   const nodes = goalTree();
-  // Target leaf n4 (n1 -> n2 -> n4) is included though not fork/flagged/pinned.
-  const entries = selectGoalNodes(nodes, "n1", null, "n4");
+  // Target leaf n4 (n1 -> n2 -> n4) is included though not fork/flagged.
+  const entries = selectGoalNodes(nodes, "n1", "n4");
   assert.deepEqual(entries.map(e => e.node.id), ["n1", "n2", "n4"]);
   assert.equal(entries.find(e => e.node.id === "n4").target, true);
-  // Target that is also flagged+pinned appears once with every property.
-  const both = selectGoalNodes(nodes, "n1", "n2", "n2");
+  // Target that is also flagged appears once with every property.
+  const both = selectGoalNodes(nodes, "n1", "n2");
   assert.deepEqual(both.map(e => e.node.id), ["n1", "n2"]);
   assert.deepEqual(
-    both.map(e => [e.fork, e.flagged, e.pinned, e.target]),
-    [[true, false, false, false], [false, true, true, true]]);
+    both.map(e => [e.fork, e.flagged, e.target]),
+    [[true, false, false], [false, true, true]]);
 });
 
 test("validTargetId keeps only ids naming an existing node", () => {

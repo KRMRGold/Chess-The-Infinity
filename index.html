@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.38.0</title>
+<title>Chess the Infinity v1.38.1</title>
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
 <script src="vendor/pgn-parser.js"></script>
@@ -370,9 +370,6 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 .node-card:hover { border-color:var(--accent); }
 .node-card.active { border-color:var(--accent2); box-shadow:inset 0 0 0 1px var(--accent2); }
 .node-card.flagged { border-color:#e6b85c; }
-.node-card.pinned { border-color:#7fd4c1; box-shadow:inset 0 0 0 1px #7fd4c1; }
-.node-card.active.pinned { box-shadow:inset 0 0 0 2px var(--accent2); }
-.tree-node.pinned { outline:2px solid #7fd4c1; outline-offset:2px; }
 .node-card.target { border-color:#f0a35e; box-shadow:inset 0 0 0 1px #f0a35e; }
 .node-card.active.target { box-shadow:inset 0 0 0 2px var(--accent2); }
 .tree-node.target { outline:3px dashed #f0a35e; outline-offset:3px; }
@@ -381,7 +378,6 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 .node-badge { font-size:10px; font-weight:800; letter-spacing:.02em; padding:2px 6px; border-radius:999px; border:1px solid var(--line); color:var(--muted); }
 .node-badge.fork { color:#c9b8ff; border-color:#9b83ed; }
 .node-badge.flagged-badge { color:#f1c66d; border-color:#e6b85c; }
-.node-badge.pinned-badge { color:#7fd4c1; border-color:#7fd4c1; }
 .node-badge.target-badge { color:#f0a35e; border-color:#f0a35e; }
 .node-badge.current-badge { color:var(--accent2); border-color:var(--accent2); }
 .goal-grid { display:flex; flex-wrap:wrap; gap:8px; }
@@ -826,9 +822,7 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; backdrop-filter:blur(
       <button id="treeDirectionBtn" class="direction-button" title="Cycle between top-down, bottom-up, left-to-right and right-to-left layouts">Tree Layout: Top-Down ↓</button>
       <button id="treeViewBtn" class="view-button active" title="Show the node map" aria-pressed="true">Tree Map View</button>
       <button id="cardViewBtn" class="view-button" title="Show positions as cards" aria-pressed="false">Card View</button>
-      <button id="goalViewBtn" class="view-button" title="Show only fork, flagged, pinned, and target positions" aria-pressed="false">Goal View</button>
-      <button id="pinBtn" title="Pin the current position as your home marker">📌 Pin Position</button>
-      <button id="gotoPinBtn" title="Jump back to the pinned position" disabled>Go to Pin</button>
+      <button id="goalViewBtn" class="view-button" title="Show only fork, flagged, and target positions" aria-pressed="false">Goal View</button>
       <button id="targetBtn" title="Set the current position as the target to progress toward">🎯 Set Target</button>
       <button id="gotoTargetBtn" title="Jump to the target position" disabled>Go to Target</button>
       <button id="targetBackBtn" title="Step back along the target path toward the start" disabled>◀ Toward Start</button>
@@ -841,7 +835,7 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; backdrop-filter:blur(
     </div>
     <div class="tree-viewport" id="treeViewport">
       <div class="card-view" id="cardView" hidden aria-label="Node card view"></div>
-      <div class="card-view" id="goalView" hidden aria-label="Goal view: fork, flagged, pinned, and target positions"></div>
+      <div class="card-view" id="goalView" hidden aria-label="Goal view: fork, flagged, and target positions"></div>
       <div class="tree-canvas" id="treeCanvas">
         <svg class="tree-svg" id="treeSvg"></svg>
         <div id="treeNodes"></div>
@@ -983,7 +977,6 @@ const DIRECTIONS = [
 let nodes = {};
 let rootId = "n1";
 let currentId = rootId;
-let pinnedId = null;
 let targetId = null;
 let nextId = 2;
 let flipped = false;
@@ -1103,7 +1096,6 @@ function initTree() {
   pgnMetadata = null;
   rootId = "n1";
   currentId = rootId;
-  pinnedId = null;
   targetId = null;
   nextId = 2;
   nodes[rootId] = makeNode(rootId,null,null,chess.fen(),0);
@@ -1130,9 +1122,18 @@ function getFlaggedNodesInTreeOrder() {
   return flagged;
 }
 
+// Plain-language move label derived from ply: root is "Start", the node
+// after 1.e4 is "Move 1 (White)", after 1...e5 "Move 1 (Black)".
+function moveLabel(node) {
+  if (!node || node.id===rootId || node.ply===0) return "Start";
+  if (node.result) return "End of game";
+  const color=node.move?.color || (node.ply%2===1 ? "w" : "b");
+  return "Move "+Math.ceil(node.ply/2)+" ("+(color==="w" ? "White" : "Black")+")";
+}
+
 function flagLabel(node) {
-  const move=node.id===rootId ? "Starting position" : sanForNode(node);
-  return "P"+(node.ply+1)+" · "+move;
+  if (node.id===rootId) return "Start · Starting position";
+  return moveLabel(node)+" · "+sanForNode(node);
 }
 
 function renderFlagControls() {
@@ -1160,24 +1161,6 @@ function renderFlagControls() {
   $("previousFlagBtn").title=flagged.length ? "Go to the previous flagged position ("+flagged.length+" total)" : "No flagged positions yet";
   $("nextFlagBtn").title=flagged.length ? "Go to the next flagged position ("+flagged.length+" total)" : "No flagged positions yet";
   if (index>=0) list.value=currentId;
-}
-
-function renderPinControls() {
-  pinnedId = treeUtils.validPinnedId(nodes,pinnedId);
-  const pinBtn=$("pinBtn"), gotoBtn=$("gotoPinBtn");
-  if (!pinBtn || !gotoBtn) return;
-  const isPinnedHere = pinnedId !== null && pinnedId === currentId;
-  pinBtn.textContent = isPinnedHere ? "📌 Unpin Position" : "📌 Pin Position";
-  pinBtn.classList.toggle("active",isPinnedHere);
-  pinBtn.title = isPinnedHere
-    ? "Remove the pin from this position"
-    : pinnedId
-      ? "Move the pin to the current position"
-      : "Pin the current position as your home marker";
-  gotoBtn.disabled = pinnedId === null;
-  gotoBtn.title = pinnedId
-    ? "Jump back to the pinned position ("+flagLabel(nodes[pinnedId])+")"
-    : "No position is pinned yet";
 }
 
 function renderTargetControls() {
@@ -1221,7 +1204,7 @@ function navigateFlag(direction) {
   let targetIndex;
   if (index<0) targetIndex=direction>0 ? 0 : flagged.length-1;
   else targetIndex=(index+direction+flagged.length)%flagged.length;
-  gotoNode(flagged[targetIndex].id);
+  gotoAndFocus(flagged[targetIndex].id);
 }
 
 function pathTo(id) {
@@ -1791,7 +1774,6 @@ function renderAll() {
   renderStatus();
   renderTree();
   renderFlagControls();
-  renderPinControls();
   renderTargetControls();
   renderEngineControls();
   renderPgnDetails();
@@ -2062,9 +2044,8 @@ function renderNodeCard(n, goalEntry = null) {
   const el = document.createElement("button");
   el.type = "button";
   const active = n.id === currentId;
-  const pinned = n.id === pinnedId;
   const isTarget = n.id === targetId;
-  el.className = "node-card" + (active ? " active" : "") + (n.flagged ? " flagged" : "") + (pinned ? " pinned" : "") + (isTarget ? " target" : "");
+  el.className = "node-card" + (active ? " active" : "") + (n.flagged ? " flagged" : "") + (isTarget ? " target" : "");
   el.dataset.nodeId = n.id;
   if (active) el.setAttribute("aria-current","true");
 
@@ -2085,7 +2066,7 @@ function renderNodeCard(n, goalEntry = null) {
   const turn = n.fen.split(" ")[1] === "b" ? "Black to move" : "White to move";
   foot.textContent = active ? "Current position" : n.result ? "Game ended" : turn;
   el.append(top,renderMiniBoard(n),foot);
-  if (goalEntry || pinned || isTarget) {
+  if (goalEntry || isTarget) {
     const badges = document.createElement("span");
     badges.className = "node-badges";
     const addBadge = (text,cls) => {
@@ -2096,13 +2077,12 @@ function renderNodeCard(n, goalEntry = null) {
     };
     if (goalEntry?.fork) addBadge("Fork","fork");
     if (goalEntry?.flagged) addBadge("⚑ Flagged","flagged-badge");
-    if (pinned) addBadge("📌 Pinned","pinned-badge");
     if (isTarget) addBadge("🎯 Target","target-badge");
     if (active) addBadge("Current","current-badge");
     el.appendChild(badges);
   }
-  el.setAttribute("aria-label",label + ", position " + (n.ply+1) + (n.result ? ", game ended" : ", " + turn) +
-    (n.flagged ? ", flagged" : "") + (pinned ? ", pinned" : "") + (isTarget ? ", target" : "") +
+  el.setAttribute("aria-label",label + ", position " + (n.ply+1) + ", " + moveLabel(n) + (n.result ? ", game ended" : ", " + turn) +
+    (n.flagged ? ", flagged" : "") + (isTarget ? ", target" : "") +
     (goalEntry?.fork ? ", fork" : ""));
   el.addEventListener("click",() => gotoNode(n.id));
   return el;
@@ -2215,7 +2195,7 @@ function renderGoalView() {
   const focusedNodeId = view.contains(document.activeElement) ? document.activeElement.dataset.nodeId : null;
   view.replaceChildren();
 
-  const entries = treeUtils.selectGoalNodes(nodes,rootId,pinnedId,targetId);
+  const entries = treeUtils.selectGoalNodes(nodes,rootId,targetId);
   const head = document.createElement("div");
   head.className = "card-row-head";
   const labels = document.createElement("div");
@@ -2223,8 +2203,8 @@ function renderGoalView() {
   heading.textContent = "Goal positions";
   const detail = document.createElement("small");
   detail.textContent = entries.length
-    ? entries.length + (entries.length===1 ? " fork, flagged, pinned, or target position" : " fork, flagged, pinned, or target positions")
-    : "Fork, flagged, pinned, and target positions";
+    ? entries.length + (entries.length===1 ? " fork, flagged, or target position" : " fork, flagged, or target positions")
+    : "Fork, flagged, and target positions";
   labels.append(heading,detail);
   head.appendChild(labels);
   view.appendChild(head);
@@ -2232,7 +2212,7 @@ function renderGoalView() {
   if (!entries.length) {
     const empty = document.createElement("div");
     empty.className = "goal-empty";
-    empty.textContent = "No goal positions yet. Branch from a position to create a fork, flag a position with ⚑ Flag Position, pin one with 📌 Pin Position, or set one as the target with 🎯 Set Target, and it will show up here.";
+    empty.textContent = "No goal positions yet. Branch from a position to create a fork, flag a position with ⚑ Flag Position, or set one as the target with 🎯 Set Target, and it will show up here.";
     view.appendChild(empty);
     return;
   }
@@ -2415,7 +2395,6 @@ function renderTree() {
     el.dataset.nodeId=n.id;
     if (n.id===rootId) el.classList.add("root");
     if (n.flagged) el.classList.add("flagged");
-    if (n.id===pinnedId) el.classList.add("pinned");
     if (n.id===targetId) el.classList.add("target");
     if (n.id===currentId) el.classList.add("active");
     else if (activePath.has(n.id)) el.classList.add("path");
@@ -2443,12 +2422,11 @@ function renderTree() {
 
     const meta=document.createElement("span");
     meta.className="node-meta";
-    meta.textContent="Ply "+n.ply+" · "+n.children.length+
+    meta.textContent=moveLabel(n)+" · "+n.children.length+
       (n.children.length===1 ? " child" : " children");
 
     el.append(move,renderNodeBoard(n),turn,meta);
     if (n.flagged) { const flag=document.createElement("span"); flag.className="node-flag"; flag.textContent="⚑ FLAGGED"; el.appendChild(flag); }
-    if (n.id===pinnedId) { const pin=document.createElement("span"); pin.className="node-flag"; pin.style.color="#7fd4c1"; pin.textContent="📌 PINNED"; el.appendChild(pin); }
     if (n.id===targetId) { const tgt=document.createElement("span"); tgt.className="node-flag"; tgt.style.color="#f0a35e"; tgt.textContent="🎯 TARGET"; el.appendChild(tgt); }
 
     if (positionStatus) {
@@ -2477,9 +2455,9 @@ function renderTree() {
     el.title="Position "+(n.ply+1)+
       (positionStatus ? " · "+positionStatus : "")+
       resultTitle+" · "+n.fen;
-    el.setAttribute("aria-label","Position "+(n.ply+1)+
+    el.setAttribute("aria-label","Position "+(n.ply+1)+", "+moveLabel(n)+
       ", "+nodeTurn+(positionStatus ? ", "+positionStatus : "")+resultTitle+
-      (n.flagged ? ", flagged" : "")+(n.id===pinnedId ? ", pinned" : "")+(n.id===targetId ? ", target" : ""));
+      (n.flagged ? ", flagged" : "")+(n.id===targetId ? ", target" : ""));
     el.addEventListener("click",e => {
       e.stopPropagation();
       if (suppressNodeClick) { suppressNodeClick = false; return; }
@@ -2558,7 +2536,14 @@ function centerNode(id) {
   applyTreeTransform();
 }
 
-function focusNodeContext(id) {
+// Zoom in on one node card, centered dead-center in the viewport. The
+// card fills most of the viewport height (width-constrained on narrow
+// panels, capped below max zoom); neighbors may overflow off-screen,
+// which is intended — Current Position / Starting Position / Longest
+// Path and the jump buttons should land on a big, readable card.
+const FOCUS_FILL = .82;
+const FOCUS_MAX_SCALE = 2.8;
+function focusNode(id) {
   if (viewMode !== "tree") {
     if (viewMode === "card") revealCurrentCard();
     return;
@@ -2567,49 +2552,25 @@ function focusNodeContext(id) {
   const {layout,minX,minY}=computeTreeLayout();
   if (!vp.clientWidth || !vp.clientHeight || !layout[id]) return;
 
-  const focusIds=new Set([id]);
-  const selected=nodes[id];
-
-  if (selected.parentId && nodes[selected.parentId]) {
-    const parent=nodes[selected.parentId];
-    focusIds.add(parent.id);
-    (parent.children || []).forEach(siblingId => {
-      if (nodes[siblingId]) focusIds.add(siblingId);
-    });
-  }
-  (selected.children || []).forEach(childId => {
-    if (nodes[childId]) focusIds.add(childId);
-  });
-
-  const offsetX=TREE_PAD-minX;
-  const offsetY=TREE_PAD-minY;
-  const points=[...focusIds].map(focusId => ({
-    x:layout[focusId].x+offsetX,
-    y:layout[focusId].y+offsetY
-  }));
-  const left=Math.min(...points.map(p => p.x-NODE_W/2));
-  const right=Math.max(...points.map(p => p.x+NODE_W/2));
-  const top=Math.min(...points.map(p => p.y-NODE_H/2));
-  const bottom=Math.max(...points.map(p => p.y+NODE_H/2));
-  // Center the node itself in the viewport (Current Position, Starting
-  // Position, and Longest Path all land here). The zoom still fits the
-  // surrounding context: scale from the farthest context edge measured
-  // from the node, so context stays visible around the centered node
-  // instead of the context box being centered and the node off to a side.
-  const nodeX=layout[id].x+offsetX;
-  const nodeY=layout[id].y+offsetY;
-  const boxW=Math.max(1,2*Math.max(nodeX-left,right-nodeX));
-  const boxH=Math.max(1,2*Math.max(nodeY-top,bottom-nodeY));
-  const margin=18;
-  const availableW=Math.max(1,vp.clientWidth-margin*2);
-  const availableH=Math.max(1,vp.clientHeight-margin*2);
-  const targetScale=Math.min(1.9,availableW/boxW,availableH/boxH);
+  const nodeX=layout[id].x+(TREE_PAD-minX);
+  const nodeY=layout[id].y+(TREE_PAD-minY);
+  const targetScale=Math.min(FOCUS_MAX_SCALE,
+    vp.clientHeight*FOCUS_FILL/NODE_H,
+    vp.clientWidth*FOCUS_FILL/NODE_W);
   treeScale=Math.max(MIN_TREE_SCALE,targetScale);
 
   treeX=vp.clientWidth/2-nodeX*treeScale;
   treeY=vp.clientHeight/2-nodeY*treeScale;
   treeHasFit=true;
   applyTreeTransform();
+}
+
+// Jump buttons (Go to Target, flag navigation, Back/Forward, target
+// stepping) land zoomed-in on the card, same as Current Position.
+// Plain node clicks keep the current zoom via gotoNode/centerNode.
+function gotoAndFocus(id) {
+  gotoNode(id,{center:false});
+  focusNode(id);
 }
 
 for (const [id, factor] of [["zoomOutBtn",1/1.45],["zoomInBtn",1.45]]) {
@@ -2706,32 +2667,24 @@ document.addEventListener("pointercancel",() => {
 $("treeViewBtn").addEventListener("click",() => setViewMode("tree"));
 $("cardViewBtn").addEventListener("click",() => setViewMode("card"));
 $("goalViewBtn").addEventListener("click",() => setViewMode("goal"));
-$("pinBtn").addEventListener("click",() => {
-  pinnedId = pinnedId === currentId ? null : currentId;
-  renderAll();
-  saveState();
-});
-$("gotoPinBtn").addEventListener("click",() => {
-  if (pinnedId && nodes[pinnedId]) gotoNode(pinnedId);
-});
 $("targetBtn").addEventListener("click",() => {
   targetId = targetId === currentId ? null : currentId;
   renderAll();
   saveState();
 });
 $("gotoTargetBtn").addEventListener("click",() => {
-  if (targetId && nodes[targetId]) gotoNode(targetId);
+  if (targetId && nodes[targetId]) gotoAndFocus(targetId);
 });
 $("targetBackBtn").addEventListener("click",() => {
   const next = treeUtils.targetStep(nodes,currentId,targetId,-1);
-  if (next) gotoNode(next);
+  if (next) gotoAndFocus(next);
 });
 $("targetForwardBtn").addEventListener("click",() => {
   const next = treeUtils.targetStep(nodes,currentId,targetId,1);
-  if (next) gotoNode(next);
+  if (next) gotoAndFocus(next);
 });
 $("fitBtn").addEventListener("click",fitTree);
-$("currentPositionBtn").addEventListener("click",() => focusNodeContext(currentId));
+$("currentPositionBtn").addEventListener("click",() => focusNode(currentId));
 
 $("toggleFlagBtn").addEventListener("click",() => {
   const node=currentNode();
@@ -2743,7 +2696,7 @@ $("toggleFlagBtn").addEventListener("click",() => {
 $("previousFlagBtn").addEventListener("click",() => navigateFlag(-1));
 $("nextFlagBtn").addEventListener("click",() => navigateFlag(1));
 $("flagList").addEventListener("change",event => {
-  if (event.target.value && nodes[event.target.value]) gotoNode(event.target.value);
+  if (event.target.value && nodes[event.target.value]) gotoAndFocus(event.target.value);
 });
 
 $("treeDirectionBtn").addEventListener("click",() => {
@@ -2772,14 +2725,12 @@ function longestLeafFrom(id) {
 }
 
 $("longestBtn").addEventListener("click",() => {
-  const id=longestLeafFrom(rootId);
-  gotoNode(id);
-  focusNodeContext(id);
+  gotoAndFocus(longestLeafFrom(rootId));
 });
 
 function goBack() {
   const parent=currentNode().parentId;
-  if (parent) gotoNode(parent);
+  if (parent) gotoAndFocus(parent);
 }
 function deepestContinuationLength(id) {
   const node=nodes[id];
@@ -2805,11 +2756,10 @@ function goForward() {
       bestLength=length;
     }
   }
-  gotoNode(bestChild);
+  gotoAndFocus(bestChild);
 }
 function goToStart() {
-  gotoNode(rootId);
-  focusNodeContext(rootId);
+  gotoAndFocus(rootId);
 }
 
 $("backBtn").addEventListener("click",goBack);
@@ -2892,7 +2842,6 @@ $("deleteBtn").addEventListener("click",async () => {
   }
   [...node.children].forEach(removeBranch);
   node.children=[];
-  pinnedId=treeUtils.validPinnedId(nodes,pinnedId);
   targetId=treeUtils.validTargetId(nodes,targetId);
   treeHasFit=false;
   renderAll();
@@ -2923,7 +2872,7 @@ function exportData() {
     format:"ChessTheInfinity",
     version:1,
     exportedAt:new Date().toISOString(),
-    rootId,currentId,pinnedId,targetId,nextId,flipped,autoFlip,treeDirection,
+    rootId,currentId,targetId,nextId,flipped,autoFlip,treeDirection,
     nodes:Object.values(nodes),
     ...(pgnMetadata ? {pgn:pgnMetadata} : {})
   };
@@ -3010,7 +2959,6 @@ function applyImportedTree(imported) {
   nodes=imported.nodes;
   rootId=imported.rootId;
   currentId=imported.currentId;
-  pinnedId=treeUtils.validPinnedId(nodes,imported.pinnedId);
   targetId=treeUtils.validTargetId(nodes,imported.targetId);
   nextId=imported.nextId;
   flipped=imported.flipped;
@@ -3029,7 +2977,7 @@ function applyImportedTree(imported) {
   lastMove=cm ? {from:cm.from,to:cm.to} : null;
   renderAll();
   fitTree();
-  focusNodeContext(currentId);
+  focusNode(currentId);
   saveState();
 }
 
@@ -3105,7 +3053,7 @@ function validateImport(data) {
     // Never trust an imported counter that could reuse an existing n<id>.
     nextId:treeUtils.safeNextId(incoming,data.nextId),
     // Optional in format v1: absent in older saves, dropped if stale.
-    pinnedId:treeUtils.validPinnedId(incoming,data.pinnedId),
+    // (A legacy pinnedId from pre-v1.38.1 saves is ignored.)
     targetId:treeUtils.validTargetId(incoming,data.targetId),
     flipped:!!data.flipped,
     autoFlip:!!data.autoFlip,
@@ -3135,7 +3083,6 @@ function loadSavedState() {
     nodes=data.nodes;
     rootId=data.rootId;
     currentId=data.currentId;
-    pinnedId=data.pinnedId;
     targetId=data.targetId;
     nextId=data.nextId;
     flipped=data.flipped;
@@ -3320,7 +3267,7 @@ applyAppearanceCss(appearanceStore.current);
 refreshAppearanceSelects();
 requestAnimationFrame(() => {
   if (!treeHasFit) fitTree();
-  focusNodeContext(currentId);
+  focusNode(currentId);
 });
 
 if (window.isSecureContext && location.protocol !== "file:" && "serviceWorker" in navigator) {
