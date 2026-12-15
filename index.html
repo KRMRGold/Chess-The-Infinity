@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.38.1</title>
+<title>Chess the Infinity v1.38.2</title>
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
 <script src="vendor/pgn-parser.js"></script>
@@ -2541,8 +2541,8 @@ function centerNode(id) {
 // panels, capped below max zoom); neighbors may overflow off-screen,
 // which is intended — Current Position / Starting Position / Longest
 // Path and the jump buttons should land on a big, readable card.
-const FOCUS_FILL = .82;
-const FOCUS_MAX_SCALE = 2.8;
+const FOCUS_FILL = .68;
+const FOCUS_MAX_SCALE = 1.6;
 function focusNode(id) {
   if (viewMode !== "tree") {
     if (viewMode === "card") revealCurrentCard();
@@ -2573,7 +2573,7 @@ function gotoAndFocus(id) {
   focusNode(id);
 }
 
-for (const [id, factor] of [["zoomOutBtn",1/1.45],["zoomInBtn",1.45]]) {
+for (const [id, factor] of [["zoomOutBtn",1/1.25],["zoomInBtn",1.25]]) {
   $(id).addEventListener("click",() => {
     const rect=$("treeViewport").getBoundingClientRect();
     zoomTree(factor,rect.left+rect.width/2,rect.top+rect.height/2);
@@ -2601,7 +2601,7 @@ $("treeViewport").addEventListener("wheel",e => {
   // gesture is reserved for zooming only while the map itself is visible.
   if ($("treeViewport").classList.contains("card-mode")) return;
   e.preventDefault();
-  zoomTree(e.deltaY<0 ? 1.18 : 1/1.18,e.clientX,e.clientY);
+  zoomTree(e.deltaY<0 ? 1.09 : 1/1.09,e.clientX,e.clientY);
 },{passive:false});
 
 $("treeViewport").addEventListener("pointerdown",e => {
