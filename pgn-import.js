@@ -156,7 +156,7 @@ function pgnSanForNode(nodes, node) {
 // Renders one line starting with firstChild (a move child of parentNode),
 // following first move-children as the continuation and parenthesizing the
 // other move-children as variations, recursively.
-function renderPgnLine(nodes, parentNode, firstChild, isVariation = false) {
+function renderPgnLine(nodes, parentNode, firstChild, isVariation = false, options = {}) {
   const tokens = [];
   let parent = parentNode;
   let chosen = firstChild;
@@ -176,11 +176,11 @@ function renderPgnLine(nodes, parentNode, firstChild, isVariation = false) {
 
     // The caller already emitted this move's siblings as variations, so a
     // variation line must not re-emit them at its first step.
-    const moveChildren = isVariation && parent === parentNode ? [] :
+    const moveChildren = options.variations === false || (isVariation && parent === parentNode) ? [] :
       (parent.children || []).map(id => nodes[id]).filter(child => child?.move);
     for (const variation of moveChildren) {
       if (variation.id === chosen.id) continue;
-      const rendered = renderPgnLine(nodes, parent, variation, true);
+      const rendered = renderPgnLine(nodes, parent, variation, true, options);
       // Result tokens are only valid at the end of the whole game, so a
       // variation ending in resignation/draw records it as a comment.
       const endResult = (rendered.endNode.children || [])
@@ -195,7 +195,8 @@ function renderPgnLine(nodes, parentNode, firstChild, isVariation = false) {
 
     endNode = chosen;
     parent = chosen;
-    chosen = (parent.children || []).map(id => nodes[id]).find(child => child?.move) || null;
+    const kids = (parent.children || []).map(id => nodes[id]).filter(child => child?.move);
+    chosen = (options.pathIds && kids.find(child => options.pathIds.has(child.id))) || kids[0] || null;
   }
   return { text: tokens.join(" "), endNode };
 }
@@ -219,14 +220,15 @@ function wrapPgnMovetext(text, width = 80) {
 // Builds a complete PGN game from a tree. Main line = first-child path;
 // other continuations become parenthesized variations. Headers come from
 // imported PGN metadata when present, with sensible defaults otherwise.
-function buildPgnExport(nodes, rootId, metadata) {
+function buildPgnExport(nodes, rootId, metadata, options = {}) {
   const root = nodes[rootId];
   if (!root) throw new Error("Root position is missing.");
   const tags = (metadata && typeof metadata === "object" && metadata.tags) || {};
 
-  const firstChild = (root.children || []).map(id => nodes[id]).find(child => child?.move);
+  const rootKids = (root.children || []).map(id => nodes[id]).filter(child => child?.move);
+  const firstChild = (options.pathIds && rootKids.find(child => options.pathIds.has(child.id))) || rootKids[0];
   const line = firstChild
-    ? renderPgnLine(nodes, root, firstChild)
+    ? renderPgnLine(nodes, root, firstChild, false, options)
     : { text: "", endNode: root };
 
   let result = pgnLineEndResult(nodes, line.endNode);
