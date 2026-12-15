@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.40.2</title>
+<title>Chess the Infinity v1.41.0</title>
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
 <script src="vendor/pgn-parser.js"></script>
@@ -717,34 +717,64 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; }
 .mobile-zoom { display:none; }
 @media (max-width:880px), (max-height:660px) {
   html,body { height:auto; min-height:100%; overflow:visible; }
-  .topbar { height:auto; min-height:0; flex-wrap:wrap; padding:8px; }
-  .top-actions button { min-height:40px; }
-  .app { display:grid; height:auto; grid-template-columns:minmax(0,1fr); }
-  .board-area { container-type:normal; flex:none; }
-  .board { width:min(100%,560px,70dvh); max-height:none; }
-  #treePanel { min-height:380px; }
-  .tree-viewport { min-height:300px; height:48dvh; flex:auto; }
+  .topbar { height:auto; min-height:0; flex-wrap:wrap; padding:6px 8px; gap:6px; }
+  .brand { font-size:15px; }
+  .top-actions { flex-wrap:wrap; gap:4px; }
+  .top-actions button { min-height:40px; padding:6px 8px; font-size:12px; }
+  .app { display:grid; height:auto; grid-template-columns:minmax(0,1fr); gap:6px; padding:6px; }
+  .board-area { container-type:normal; flex:none; padding:6px; }
+  /* Cap the board so the tree panel starts within about one screen. */
+  .board { width:min(100%,560px,58dvh); max-height:none; }
+  #treePanel { min-height:0; }
+  .tree-viewport { min-height:320px; height:55dvh; flex:auto; }
   .tree-viewport.card-mode { overscroll-behavior-y:auto; }
-  .orientation-banner { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:4px; font-size:11px; }
+  /* One horizontally scrollable toolbar row instead of several wrapped rows:
+     keeps every control reachable at a fixed ~58px height. */
+  .tree-toolbar {
+    flex-wrap:nowrap; overflow-x:auto; overflow-y:hidden;
+    padding:6px 8px; gap:6px; scrollbar-width:thin;
+    -webkit-overflow-scrolling:touch; overscroll-behavior-x:contain;
+    scroll-snap-type:x proximity;
+  }
+  .toolbar-group { flex:0 0 auto; scroll-snap-align:start; }
+  .tree-toolbar .icon-btn { min-width:40px; }
+  #flagList { min-height:42px; min-width:104px; max-width:140px; font-size:12px; }
+  .orientation-banner { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:4px; font-size:11px; padding:5px 7px; }
   .orientation-banner .orientation-side { justify-self:stretch; width:auto; }
-  .orientation-banner .orientation-turn { position:static; transform:none; justify-self:stretch; }
+  .orientation-banner .orientation-turn { position:static; transform:none; justify-self:stretch; padding:6px 10px; }
   .orientation-banner .orientation-map { display:none; }
   .board-controls-header .header-turn-label { display:none; }
   .tree-toolbar button,.board-controls-header button,.engine-controls button,.engine-controls select,.toolbar button {
     min-height:42px; font-size:13px;
   }
+  .engine-controls select { flex:1 1 150px; }
   .mobile-zoom { display:inline-block; }
   .tree-viewport.card-mode .card-view { padding:8px; }
   .card-row { --card-width:108px; }
   .card-arrow { width:40px; height:40px; }
+  .footerbar { flex-wrap:wrap; gap:4px 6px; padding:5px 8px; }
+  .tree-help { font-size:10px; left:6px; bottom:6px; max-width:calc(100% - 12px); }
+  .history { min-height:40px; padding:5px 8px; }
+}
+/* Short landscape screens: side-by-side beats a long single column. */
+@media (max-height:660px) and (min-width:700px) {
+  .app { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+  .board { width:min(100%,62dvh); }
+  .tree-viewport { height:calc(100dvh - 175px); min-height:230px; }
 }
 @media (max-width:480px) {
   .engine-hint,.engine-status { flex-basis:100%; }
-  .top-actions { width:100%; gap:5px; }
-  .top-actions button { flex:1 0 auto; font-size:12px; }
+  .engine-controls select { flex-basis:44%; }
+  .top-actions { width:100%; gap:4px; }
+  .top-actions button { flex:1 1 28%; font-size:12px; padding:6px 4px; }
   .board-controls-header .header-spacer { display:none; }
   .board-controls-header > div:first-child { flex:1; min-width:80px; }
   .board-controls-header #flipBtn,.board-controls-header #autoFlipBtn { order:initial; }
+  .toolbar button { flex-basis:30%; }
+  .card-row { --card-width:96px; }
+  .goal-grid .node-card { flex-basis:96px; }
+  .tree-help { display:none; }
+  .footerbar span:last-child { display:none; }
 }
 </style>
 </head>
