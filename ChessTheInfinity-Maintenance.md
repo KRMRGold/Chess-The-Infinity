@@ -1,7 +1,7 @@
 # Chess the Infinity
-## Maintenance Document v1.6.8
+## Maintenance Document v1.6.9
 
-- **Document version:** 1.6.8
+- **Document version:** 1.6.9
 - **Current accepted local application:** 1.34.3
 - **Prior baseline:** 1.32.0, recoverable from commit `a4929e6`.
 - **Current implementation filename:** `index.html`
@@ -15,6 +15,10 @@
 Chess the Infinity is a browser-based chess application that treats each position after a move as a node in a persistent, branching game tree. Users can play standard chess, navigate history, branch from earlier positions without overwriting other lines, and inspect alternate continuations.
 
 The defining feature is the freedom to explore alternate move histories while preserving the original line.
+
+### Original inspiration and prior art
+
+**5D Chess With Multiverse Time Travel** was a major creative inspiration for Chess the Infinity, particularly its exploration of multiple chess timelines and positions. Chess the Infinity adapts this inspiration into a branching history of standard chess positions and legal moves; the inspiration does not imply adoption of the other game's multidimensional movement rules. Chesstrie and Chesstree.net were identified later as interaction references for board-based move entry, not as original sources of the application's design (see section 9).
 
 ## 2. Working Baseline and Implementation Facts
 
@@ -233,7 +237,7 @@ Additional feature-specific acceptance tests:
 
 ### Playable chessboard nodes in Tree View (proposed)
 
-**Goal:** Make the tree itself a playable chess canvas. Use the Muse demonstration as the visual reference, with recognizable graphical chess pieces rather than letter tokens. Chesstrie-inspired exploration should allow playing directly from an earlier position without a separate branching action.
+**Goal:** Make the tree itself a playable chess canvas. Use the Muse demonstration as the visual reference, with recognizable graphical chess pieces rather than letter tokens. Direct board interaction should allow playing from an earlier position without a separate branching action; Chesstrie and Chesstree.net are later references for this interaction.
 
 - Render a full 8×8 board from each node's stored FEN, using the application's existing piece renderer/theme where practical. Keep move notation or Start below the board, subtle rounded node frames, visible connecting lines, and a distinguishable selected-node glow. Preserve flags and terminal-result indicators.
 - Allow click/tap and drag-and-drop moves directly within any nonterminal board node, including earlier positions and alternate branches. In manual play, either side can be played according to the position's side to move.
@@ -242,7 +246,7 @@ Additional feature-specific acceptance tests:
 - Keep canvas panning/zoom distinct from piece dragging and selection. Preserve accessible touch/click interaction; at small zoom levels, refine how board play remains usable without accidental gestures. Preserve terminal-position behavior, promotion, orientation, and existing engine navigation/cancellation rules.
 - Explore node board size, spacing, rounded borders, selected-node emphasis, connector curvature and optional dotted canvas through shared theme properties or a reversible preview. Reuse existing visual conventions and avoid forcing the Muse look on every theme.
 
-**Prior art:** [Chesstrie](https://www.chesstrie.com/) for interactive repertoire tries and contextual board previews; [Chesstree.net](https://www.chesstree.net/about.php) for generating a tree through chessboard moves. These are reference patterns, not claims that either implements the exact direct-play-on-every-node interaction.
+**Interaction references (later research, not original project inspiration):** [Chesstrie](https://www.chesstrie.com/) and [Chesstree.net](https://www.chesstree.net/about.php) are references for board-based move entry and exploring continuations. They are not sources the creator used to conceive the original application. Neither is asserted to implement the exact direct-play-on-every-node interaction. See section 1 for the project's original inspiration.
 
 **Acceptance checks (future implementation):**
 - Every visible board node renders the correct position with graphical pieces and clear move labels.
@@ -387,7 +391,7 @@ When the user declares the app complete to the desired scope:
 
 ## Current Status
 
-- **Maintenance document:** v1.6.8 (stored at the stable path `ChessTheInfinity-Maintenance.md`; older revisions remain in Git history, not as separate files).
+- **Maintenance document:** v1.6.9 (stored at the stable path `ChessTheInfinity-Maintenance.md`; older revisions remain in Git history, not as separate files).
 - **Current accepted local application:** v1.34.3 in `index.html`. The user reviewed the changes and reported they look good.
 - **Current source:** [index.html](./index.html).
 - **Historical user confirmation:** the user tested node flagging in v1.32.0 and reported that it worked pretty well.
