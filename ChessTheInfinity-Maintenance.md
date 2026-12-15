@@ -3,7 +3,7 @@
 
 - **Document version:** 1.7.0
 - **Current accepted local application:** 1.34.3
-- **Current candidate application:** 1.37.2 in `index.html` (node/card boards face the side to move; v1.37.1 cache fix + larger nodes merged)
+- **Current candidate application:** 1.38.0 in `index.html` (target-position progression; v1.37.2 node orientation merged)
 - **Prior baseline:** 1.32.0, recoverable from commit `a4929e6`.
 - **Current implementation filename:** `index.html`
 - **Current source:** [index.html](./index.html)
@@ -203,10 +203,8 @@ Difficulty is a planning estimate relative to the app. Scale: 1 easy, 2 manageab
 |---|---:|---|
 | Playable chessboard nodes in Tree View | 3–4/5 | Render full graphical chess pieces inside each position node; allow direct legal moves from any nonterminal node, preserving existing branches, navigation, and shared game state. See the proposed design and acceptance checks in section 9. |
 | Goal view: branch starts and flagged nodes | 2–3/5 | Add a focused view/filter that shows only branch-start nodes and flagged nodes, to help the user review important alternatives for a goal. A node that is both a branch start and flagged should not appear as a confusing duplicate. Selecting a result must select the actual node and update the playable board. Define whether the view combines both categories by default and how it handles the root/current node. |
-| Existing White/Black node-tree filtering idea | 2/5 | Retain as a possible future view/filter, but clarify whether White/Black means the side that moved, the side to move, or node color before implementation. Keep the active node easy to locate and do not mutate the tree. |
-| Last-known target position and progression toward it | 3–4/5 | Define what “camera” means in the UI, persist the target if desired, and provide forward/back progression along its path when the active node belongs to that tree. Specify behavior when the user jumps to a different branch or the target is deleted. |
+| Last-known target position and progression toward it | 3–4/5 | Implemented in candidate v1.38.0: 🎯 Set/Clear Target, Go to Target, ◀ Toward Start / Toward Target ▶ stepping along the target ancestor path (off-path steps first return to the divergence point), progress readout, target marked in Tree/Card/Goal, optional `targetId` persisted in format v1 and dropped when stale/deleted. |
 | Computer vs. computer (spectator play) | 2–3/5 | Let the existing chess engine control both sides, optionally with independent difficulty settings. Pace automatic moves, support pause/resume and manual takeover, retain the branching tree and camera tracking, and stop at terminal positions. No online multiplayer service is needed. |
-| Online multiplayer | 5/5 | Requires a real-time communication and shared-state service, identity/room strategy, authoritative move validation, reconnect behavior, conflict handling, and security. GitHub Pages alone cannot host the server component. Not impossible, but a major architecture expansion. |
 
 ### Relative comparison with the other app concepts
 
@@ -220,10 +218,11 @@ These are qualitative comparisons based on the described designs, not a full sou
 
 Do not implement this list without a design pass for the selected feature. Recommended order:
 
-1. **Goal view** showing only branch starts and flagged nodes.
-2. **Target position and progression navigation** after the interaction model is specified.
-3. **Computer vs. computer** as an optional fun spectator feature; may be brought forward independently of Goal View and target navigation.
-4. **Multiplayer** only after deciding on a backend and the desired online experience.
+1. **Goal view** showing only branch starts and flagged nodes. (Shipped v1.36.0, with pinned position.)
+2. **Target position and progression navigation.** (Candidate v1.38.0.)
+3. **Computer vs. computer** as an optional fun spectator feature.
+
+White/Black node-tree filtering and online multiplayer were dropped from the queue by the user on 2026-12-15 (filtering was “just a strange idea”; multiplayer not wanted).
 
 The user may reorder, defer, or cancel any feature. “Finished” means finished to the scope the user chooses, not that every possible feature must be built.
 
@@ -333,12 +332,6 @@ The current Card View works as an alternate representation of the game tree, but
 - The view does not modify or prune the underlying tree.
 - Empty results, root behavior, and the active node are handled clearly.
 
-### White/Black node-tree filtering
-- White/Black controls select the intended sets of nodes according to the finalized definition.
-- The active node can still be located and selected.
-- Filtering does not mutate the underlying tree or change the active chess position.
-- Empty-filter and root-position behavior are clear.
-
 ### PGN import
 - A basic legal game imports to a valid chain of nodes.
 - Headers and game result are preserved when supported by the design.
@@ -352,6 +345,7 @@ The current Card View works as an alternate representation of the game tree, but
 - Back/forward progression follows the target's ancestor path, with defined behavior for branches and jumps.
 - Deleted or unreachable targets are handled safely.
 - Existing navigation controls retain their documented behavior.
+- Status: implemented in candidate v1.38.0. 🎯 Set Target marks the current node (re-targets from elsewhere, toggles off on the target); Go to Target jumps; Toward Target steps to the next node on the target's ancestor path, or first returns to the divergence point (lowest common ancestor) when current is off-path; Toward Start steps to the previous path node, or the parent when off-path. Step buttons disable at the start/target ends. A progress readout shows "Target: P<n> · <move> — step k of N", "target reached", or "off target path (joins at …)". The target carries a dashed orange outline + 🎯 TARGET in Tree View, a 🎯 Target badge in Card View, and is always included (deduped) in Goal View. Optional `targetId` persists in autosave/JSON format v1, is dropped when stale on import, and clears when its branch is deleted or on New Game/PGN import (mirroring `pinnedId`). Pure helpers `pathToNode`/`targetProgress`/`targetStep`/`validTargetId` in `tree-utils.js` with Node tests; jsdom harness verified stepping, off-path join, Goal inclusion, autosave, and clearing.
 
 ### Computer opponent
 - Engine loading failures are reported without breaking manual play.
@@ -367,12 +361,6 @@ The current Card View works as an alternate representation of the game tree, but
 - Acceptance: start from the initial or a selected nonterminal position, observe alternating legal White/Black moves, pause without an extra late move, resume, change to manual or single-computer play, verify branching and saved game behavior, and verify automatic play stops at game end. Confirm the current modes still work.
 - This is a future feature, not implemented or runtime-tested.
 
-### Multiplayer
-- Two clients remain synchronized on the authoritative position.
-- Illegal or duplicate moves are rejected.
-- Disconnect/reconnect and stale-state cases are handled.
-- One player's branch exploration cannot silently corrupt the shared game.
-- No credentials or secret keys are embedded in the static frontend.
 
 ## 10. Master Document Milestones
 
@@ -415,7 +403,7 @@ When the user declares the app complete to the desired scope:
 
 - **Maintenance document:** v1.7.0 (stored at the stable path `ChessTheInfinity-Maintenance.md`; older revisions remain in Git history, not as separate files).
 - **Current accepted local application:** v1.34.3. The user reviewed the changes and reported they look good.
-- **Current candidate application:** v1.37.2 in [index.html](./index.html): tree node and card/goal mini-boards face the side to move (black-to-move nodes show black at the bottom), independent of the main board flip setting. v1.37.1 merged the service-worker fix and larger nodes. Previously, v1.37.1: the offline service worker now calls skipWaiting and the page reloads once on controllerchange, after acceptance testing found the cache-first worker serving a stale version (and one mixed new-index/old-script bundle that silently broke Goal View/pin). Node boards enlarged to 184px (nodes 204×268, layout gaps widened in all directions) and zoom/fit retuned per user feedback: max zoom 4×, Fit Tree margin 14px with scale cap 2.2, Current Position focus cap 1.9, larger wheel/button zoom steps. v1.37.0 (playable chessboard nodes) and v1.36.0 (Goal View + pinned position) were merged and deployed; Goal/pin interactive acceptance passed on the deployed build. v1.35.2 was merged, deployed to GitHub Pages, and passed real-browser acceptance; the kieramoon.com copy is intentionally older and unsynced.
+- **Current candidate application:** v1.38.0 in [index.html](./index.html): target-position progression (see section 9). v1.37.2 merged node/card boards facing the side to move. Previously, v1.37.2: tree node and card/goal mini-boards face the side to move (black-to-move nodes show black at the bottom), independent of the main board flip setting. v1.37.1 merged the service-worker fix and larger nodes. Previously, v1.37.1: the offline service worker now calls skipWaiting and the page reloads once on controllerchange, after acceptance testing found the cache-first worker serving a stale version (and one mixed new-index/old-script bundle that silently broke Goal View/pin). Node boards enlarged to 184px (nodes 204×268, layout gaps widened in all directions) and zoom/fit retuned per user feedback: max zoom 4×, Fit Tree margin 14px with scale cap 2.2, Current Position focus cap 1.9, larger wheel/button zoom steps. v1.37.0 (playable chessboard nodes) and v1.36.0 (Goal View + pinned position) were merged and deployed; Goal/pin interactive acceptance passed on the deployed build. v1.35.2 was merged, deployed to GitHub Pages, and passed real-browser acceptance; the kieramoon.com copy is intentionally older and unsynced.
 - **Historical user confirmation:** the user tested node flagging in v1.32.0 and reported that it worked pretty well.
 - **Implemented flag controls:** Flag/Unflag Position, Previous Flag, Next Flag, and a direct-jump flag list. Navigation follows tree traversal order across all branches and wraps at either end.
 - **Implemented visual treatment:** flag icon and distinct gold highlight for flagged nodes in Tree View and Card View.
@@ -424,11 +412,11 @@ When the user declares the app complete to the desired scope:
 - **Testing status:** v1.34.3 passed local Chrome checks described in section 3. For v1.35.2, `npm test` passed 8 Node tests and syntax checks passed for the local JavaScript files in this session; a jsdom DOM harness passed duplicate-move reuse, branching, keyboard play, and autosave checks; real-browser acceptance for v1.35.2 subsequently passed on the GitHub Pages deployment.
 - **Save model:** `ChessTheInfinity` JSON format v1. The optional `flagged` node property preserves backward compatibility with older saves.
 - **Import and export:** v1.33.0 adds PGN import, including nested variations and optional metadata that round-trips through JSON.
-- **Next feature:** target-position progression (playable chessboard nodes are in the v1.37.0 candidate).
-- **Deferred idea:** White/Black node-tree filtering remains a possible future feature; its exact meaning must be clarified before implementation.
+- **Next feature:** computer-vs-computer spectator play (target-position progression is the v1.38.0 candidate).
+- **Dropped ideas (2026-12-15):** White/Black node-tree filtering and online multiplayer were removed from the queue by the user.
 - **Offline availability:** local folder use and cached hosted use passed Chrome checks. Physical mobile browser behavior remains unverified.
 - **Deployment:** GitHub Pages deployment run #11 succeeded on November 3, 2026, for commit `1196beea82b4200086de3c8038e0ab5606a43c57`. The Actions history shows automatic deployment runs following updates to `main`. v1.35.2 was merged and deployed to GitHub Pages (krmrgold.github.io/Chess-The-Infinity).
-- **Current feature queue:** Target-position progression, optional computer-vs-computer spectator play, and possible multiplayer. Goal View and pinned position shipped in v1.36.0; playable chessboard nodes are in the v1.37.0 candidate.
+- **Current feature queue:** computer-vs-computer spectator play only. Target-position progression is the v1.38.0 candidate; Goal View/pinned shipped v1.36.0; playable board nodes shipped v1.37.0.
 
 - **Earlier design proposal:** branch-centered Card View with the current branch in a central left/right row and independently horizontally scrollable alternate-branch rows above and below. See “Earlier Card View proposal: alternate rows above and below” and its acceptance checks. Candidate v1.34.0 implements the current line at the top with alternates below.
 - **Application source:** `index.html`, `tree-utils.js`, `pgn-import.js`, `offline.js`, and the bundled scripts in `vendor/`. Regression tests are in `tests/`; CI is `.github/workflows/test.yml`.

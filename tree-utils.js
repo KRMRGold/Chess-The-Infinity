@@ -178,7 +178,7 @@
    * has marked). Traversal is iterative and cycle-safe; unreachable or
    * missing nodes are skipped. The tree is not modified.
    */
-  function selectGoalNodes(nodes, rootId, pinnedId) {
+  function selectGoalNodes(nodes, rootId, pinnedId, targetId) {
     const entries = [];
     if (!nodes || !nodes[rootId]) return entries;
     const visited = new Set();
@@ -191,7 +191,8 @@
       const fork = isForkNode(nodes, node);
       const flagged = node.flagged === true;
       const pinned = pinnedId != null && id === pinnedId;
-      if (fork || flagged || pinned) entries.push({ node, fork, flagged, pinned });
+      const target = targetId != null && id === targetId;
+      if (fork || flagged || pinned || target) entries.push({ node, fork, flagged, pinned, target });
       const children = Array.isArray(node.children) ? node.children : [];
       for (let i = children.length - 1; i >= 0; i -= 1) stack.push(children[i]);
     }
@@ -204,6 +205,74 @@
     return typeof pinnedId === "string" && nodes && nodes[pinnedId] ? pinnedId : null;
   }
 
+  // Same rule for the target id.
+  function validTargetId(nodes, targetId) {
+    return typeof targetId === "string" && nodes && nodes[targetId] ? targetId : null;
+  }
+
+  // Ancestor path from the root down to `id`, inclusive. Returns [] when the
+  // node is missing, its parent chain is broken, or it contains a cycle.
+  function pathToNode(nodes, id) {
+    if (!nodes || !nodes[id]) return [];
+    const path = [];
+    const seen = new Set();
+    let node = nodes[id];
+    while (node) {
+      if (seen.has(node.id)) return [];
+      seen.add(node.id);
+      path.push(node.id);
+      if (node.parentId == null) return path.reverse();
+      node = nodes[node.parentId];
+    }
+    return [];
+  }
+
+  /*
+   * Where the current node sits relative to the target's ancestor path.
+   * onPath: current is on the root->target path; index is its position in
+   * that path (0 = root, path.length-1 = target). Off path, joinId is the
+   * divergence point (lowest common ancestor) where the current branch
+   * leaves the target path. Returns null without a valid target/current.
+   */
+  function targetProgress(nodes, currentId, targetId) {
+    if (!validTargetId(nodes, targetId) || !nodes[currentId]) return null;
+    const path = pathToNode(nodes, targetId);
+    if (!path.length) return null;
+    const index = path.indexOf(currentId);
+    if (index >= 0) {
+      return { path, onPath: true, index, joinId: currentId, total: path.length - 1 };
+    }
+    const currentPath = pathToNode(nodes, currentId);
+    if (!currentPath.length) return null;
+    let joinId = null;
+    for (const id of currentPath) if (path.includes(id)) joinId = id;
+    if (!joinId) return null;
+    return { path, onPath: false, index: -1, joinId, total: path.length - 1 };
+  }
+
+  /*
+   * One progression step. direction > 0 moves toward the target: on the
+   * target path it takes the next path node; off the path it first returns
+   * to the divergence point, then follows the path on later steps.
+   * direction < 0 moves toward the start: on the path the previous path
+   * node; off the path the parent node (walking back toward the divergence
+   * point, then along the path). Returns null at either end / no target.
+   */
+  function targetStep(nodes, currentId, targetId, direction) {
+    const progress = targetProgress(nodes, currentId, targetId);
+    if (!progress) return null;
+    if (direction > 0) {
+      if (currentId === targetId) return null;
+      if (!progress.onPath) return progress.joinId;
+      return progress.path[progress.index + 1] || null;
+    }
+    if (progress.onPath) {
+      return progress.index > 0 ? progress.path[progress.index - 1] : null;
+    }
+    const parentId = nodes[currentId].parentId;
+    return parentId && nodes[parentId] ? parentId : null;
+  }
+
   return {
     normalizePromotion,
     sameMove,
@@ -214,5 +283,9 @@
     isForkNode,
     selectGoalNodes,
     validPinnedId,
+    validTargetId,
+    pathToNode,
+    targetProgress,
+    targetStep,
   };
 });

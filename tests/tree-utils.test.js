@@ -7,6 +7,10 @@ const {
   isForkNode,
   selectGoalNodes,
   validPinnedId,
+  validTargetId,
+  pathToNode,
+  targetProgress,
+  targetStep,
   normalizePlyRelationships,
   parseFenPosition,
   safeNextId,
@@ -154,4 +158,66 @@ test("validPinnedId keeps only ids naming an existing node", () => {
   assert.equal(validPinnedId(nodes, null), null);
   assert.equal(validPinnedId(nodes, 3), null);
   assert.equal(validPinnedId(null, "n1"), null);
+});
+
+test("selectGoalNodes includes the target, deduped with its other properties", () => {
+  const nodes = goalTree();
+  // Target leaf n4 (n1 -> n2 -> n4) is included though not fork/flagged/pinned.
+  const entries = selectGoalNodes(nodes, "n1", null, "n4");
+  assert.deepEqual(entries.map(e => e.node.id), ["n1", "n2", "n4"]);
+  assert.equal(entries.find(e => e.node.id === "n4").target, true);
+  // Target that is also flagged+pinned appears once with every property.
+  const both = selectGoalNodes(nodes, "n1", "n2", "n2");
+  assert.deepEqual(both.map(e => e.node.id), ["n1", "n2"]);
+  assert.deepEqual(
+    both.map(e => [e.fork, e.flagged, e.pinned, e.target]),
+    [[true, false, false, false], [false, true, true, true]]);
+});
+
+test("validTargetId keeps only ids naming an existing node", () => {
+  const nodes = goalTree();
+  assert.equal(validTargetId(nodes, "n4"), "n4");
+  assert.equal(validTargetId(nodes, "n99"), null, "stale id dropped");
+  assert.equal(validTargetId(nodes, undefined), null, "old saves have no target");
+  assert.equal(validTargetId(null, "n1"), null);
+});
+
+test("pathToNode returns the root-to-node path and rejects broken chains", () => {
+  const nodes = goalTree();
+  assert.deepEqual(pathToNode(nodes, "n4"), ["n1", "n2", "n4"]);
+  assert.deepEqual(pathToNode(nodes, "n1"), ["n1"]);
+  assert.deepEqual(pathToNode(nodes, "missing"), []);
+  assert.deepEqual(pathToNode(null, "n1"), []);
+  const broken = { n2: node("n2", "gone", { from: "e2", to: "e4" }) };
+  assert.deepEqual(pathToNode(broken, "n2"), [], "missing parent");
+  const cyclic = {
+    n1: node("n1", "n2", null),
+    n2: node("n2", "n1", { from: "e2", to: "e4" }),
+  };
+  assert.deepEqual(pathToNode(cyclic, "n1"), [], "cycle");
+});
+
+test("targetProgress and targetStep walk the target path both ways", () => {
+  const nodes = goalTree();
+  // Target n4, path n1 -> n2 -> n4.
+  assert.deepEqual(targetProgress(nodes, "n1", "n4"),
+    { path: ["n1", "n2", "n4"], onPath: true, index: 0, joinId: "n1", total: 2 });
+  assert.equal(targetStep(nodes, "n1", "n4", 1), "n2");
+  assert.equal(targetStep(nodes, "n2", "n4", 1), "n4");
+  assert.equal(targetStep(nodes, "n4", "n4", 1), null, "already at target");
+  assert.equal(targetStep(nodes, "n4", "n4", -1), "n2");
+  assert.equal(targetStep(nodes, "n2", "n4", -1), "n1");
+  assert.equal(targetStep(nodes, "n1", "n4", -1), null, "already at start");
+  assert.equal(targetProgress(nodes, "n1", null), null, "no target");
+  assert.equal(targetStep(nodes, "n1", "missing", 1), null, "stale target");
+});
+
+test("targetStep from an off-path branch joins at the divergence point", () => {
+  const nodes = goalTree();
+  // n3 (d4) is the other child of root; target n4's path diverges at n1.
+  const progress = targetProgress(nodes, "n3", "n4");
+  assert.equal(progress.onPath, false);
+  assert.equal(progress.joinId, "n1");
+  assert.equal(targetStep(nodes, "n3", "n4", 1), "n1", "toward target returns to divergence");
+  assert.equal(targetStep(nodes, "n3", "n4", -1), "n1", "toward start walks to parent");
 });
