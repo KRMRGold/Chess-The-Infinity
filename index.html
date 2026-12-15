@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.35.2</title>
+<title>Chess the Infinity v1.35.3</title>
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
 <script src="vendor/pgn-parser.js"></script>
@@ -1535,7 +1535,7 @@ function renderBoard() {
 
   $("positionLabel").textContent = currentId===rootId
     ? "Starting position"
-    : "After " + sanForNode(currentNode()) + " · Position " + currentNode().ply;
+    : "After " + sanForNode(currentNode()) + " · Position " + (currentNode().ply+1);
   $("orientationLabel").textContent = flipped
     ? "White side at top · files h → a"
     : "White side at bottom · files a → h";

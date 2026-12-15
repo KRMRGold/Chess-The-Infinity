@@ -3,7 +3,7 @@
 
 - **Document version:** 1.7.0
 - **Current accepted local application:** 1.34.3
-- **Current candidate application:** 1.35.2 in `index.html` (not yet accepted or deployed)
+- **Current candidate application:** 1.35.3 in `index.html` (position-label fix; not yet accepted or deployed)
 - **Prior baseline:** 1.32.0, recoverable from commit `a4929e6`.
 - **Current implementation filename:** `index.html`
 - **Current source:** [index.html](./index.html)
@@ -401,7 +401,7 @@ When the user declares the app complete to the desired scope:
 - Standalone offline cache version advances to v1.34.5 to avoid retaining the previous HTML.
 - Source check: exact scoped CSS and version substitutions inspected. Browser resize, promotion, and offline reload checks not run in this GitHub-only editing session. Verify narrow, wide, and short windows and the embedded view before acceptance. The prior accepted baseline above is unchanged.
 
-### Tree integrity, keyboard access, and tests — v1.35.2 candidate
+### Tree integrity, keyboard access, and tests — v1.35.2 (merged)
 
 - `tree-utils.js` contains pure helpers shared by the browser app and Node tests: move identity/existing-child lookup, safe `nextId`, ply normalization, and FEN piece-placement parsing.
 - Replaying an existing legal continuation selects that child and preserves descendants, flags, annotations, and result children. A different promotion piece remains a different child.
@@ -409,25 +409,25 @@ When the user declares the app complete to the desired scope:
 - Main-board squares expose button semantics and labels, use a roving tabindex, support visual arrow-key navigation plus Enter/Space/Escape, show visible focus, and restore focus after rerenders.
 - Tree/Card rendering reuses bounded FEN-derived position/status cache entries; orientation and theme are still applied at DOM render time.
 - `tests/` plus `.github/workflows/test.yml` provide reproducible Node regression tests and CI. Offline cache includes `tree-utils.js` and advances to v1.35.2.
-- Verification in this session: Node tests, syntax checks, and jsdom DOM checks recorded in section 3. Real-browser acceptance and deployment remain outstanding; accepted baseline remains v1.34.3.
+- Verification: Node tests, syntax checks, and jsdom DOM checks recorded in section 3; merged to `main`, deployed to GitHub Pages, CI green, and real-browser acceptance passed (duplicate-move reuse, branching, keyboard play, Tree/Card agreement). That check spotted the board label numbering positions from ply instead of ply+1, fixed in v1.35.3.
 
 ## Current Status
 
 - **Maintenance document:** v1.7.0 (stored at the stable path `ChessTheInfinity-Maintenance.md`; older revisions remain in Git history, not as separate files).
 - **Current accepted local application:** v1.34.3. The user reviewed the changes and reported they look good.
-- **Current candidate application:** v1.35.2 in [index.html](./index.html), on the tree-integrity/test branch. It is not yet accepted or deployed; do not confuse it with the accepted v1.34.3 baseline.
+- **Current candidate application:** v1.35.3 in [index.html](./index.html): board position label now matches the tree numbering (root is Position 1). v1.35.2 was merged, deployed to GitHub Pages, and passed real-browser acceptance; the kieramoon.com copy is intentionally older and unsynced.
 - **Historical user confirmation:** the user tested node flagging in v1.32.0 and reported that it worked pretty well.
 - **Implemented flag controls:** Flag/Unflag Position, Previous Flag, Next Flag, and a direct-jump flag list. Navigation follows tree traversal order across all branches and wraps at either end.
 - **Implemented visual treatment:** flag icon and distinct gold highlight for flagged nodes in Tree View and Card View.
 - **Persistence:** flag state is optional node metadata, defaults to false for older data, and is included with node data for JSON export/import. The user has not reported exhaustive testing of every persistence and deletion edge case.
 - **Historical view verification:** switching from Card View to Tree View was user-confirmed to center the selected node reliably in v1.31.12; the current v1.32.0 source builds on that implementation.
-- **Testing status:** v1.34.3 passed local Chrome checks described in section 3. For v1.35.2, `npm test` passed 8 Node tests and syntax checks passed for the local JavaScript files in this session; a jsdom DOM harness passed duplicate-move reuse, branching, keyboard play, and autosave checks; real-browser acceptance for v1.35.2 remains outstanding.
+- **Testing status:** v1.34.3 passed local Chrome checks described in section 3. For v1.35.2, `npm test` passed 8 Node tests and syntax checks passed for the local JavaScript files in this session; a jsdom DOM harness passed duplicate-move reuse, branching, keyboard play, and autosave checks; real-browser acceptance for v1.35.2 subsequently passed on the GitHub Pages deployment.
 - **Save model:** `ChessTheInfinity` JSON format v1. The optional `flagged` node property preserves backward compatibility with older saves.
 - **Import and export:** v1.33.0 adds PGN import, including nested variations and optional metadata that round-trips through JSON.
 - **Next feature:** a goal-focused view showing branch-start nodes and flagged nodes, without duplicate entries for nodes matching both categories.
 - **Deferred idea:** White/Black node-tree filtering remains a possible future feature; its exact meaning must be clarified before implementation.
 - **Offline availability:** local folder use and cached hosted use passed Chrome checks. Physical mobile browser behavior remains unverified.
-- **Deployment:** GitHub Pages deployment run #11 succeeded on November 3, 2026, for commit `1196beea82b4200086de3c8038e0ab5606a43c57`. The Actions history shows automatic deployment runs following updates to `main`. The v1.35.2 candidate has not been deployed from this branch.
+- **Deployment:** GitHub Pages deployment run #11 succeeded on November 3, 2026, for commit `1196beea82b4200086de3c8038e0ab5606a43c57`. The Actions history shows automatic deployment runs following updates to `main`. v1.35.2 was merged and deployed to GitHub Pages (krmrgold.github.io/Chess-The-Infinity).
 - **Current feature queue:** Playable chessboard nodes (priority not yet assigned), Goal View, target-position progression, optional computer-vs-computer spectator play, and possible multiplayer.
 
 - **Earlier design proposal:** branch-centered Card View with the current branch in a central left/right row and independently horizontally scrollable alternate-branch rows above and below. See “Earlier Card View proposal: alternate rows above and below” and its acceptance checks. Candidate v1.34.0 implements the current line at the top with alternates below.
