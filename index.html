@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.39.2</title>
+<title>Chess the Infinity v1.40.0</title>
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
 <script src="vendor/pgn-parser.js"></script>
@@ -304,12 +304,25 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 .history button.current { border-color:var(--accent2); background:#21413f; }
 
 .tree-toolbar {
-  display:flex; gap:7px; flex-wrap:wrap; align-items:center;
+  display:flex; gap:8px; flex-wrap:wrap; align-items:stretch;
   padding:8px 10px; border-bottom:1px solid var(--line);
 }
-.tree-toolbar button { padding:9px 11px; min-height:38px; font-size:14px; font-weight:650; }
-.tree-toolbar .tree-nav-button { padding:9px 13px; }
-.direction-button { min-width:190px; font-weight:700; }
+.toolbar-group {
+  display:flex; align-items:center; gap:4px; padding:4px;
+  border:1px solid var(--line); border-radius:10px; background:#171b26;
+}
+.toolbar-group-label {
+  font-size:10px; font-weight:800; letter-spacing:.08em;
+  text-transform:uppercase; color:var(--muted); padding:0 3px 0 6px;
+  user-select:none;
+}
+.tree-toolbar button { padding:7px 10px; min-height:34px; font-size:13px; font-weight:650; border-radius:7px; }
+.tree-toolbar .icon-btn { min-width:36px; padding:7px 8px; }
+.segmented { gap:2px; }
+.segmented button { border-color:transparent; background:transparent; color:var(--muted); }
+.segmented button:hover:not(:disabled) { background:#262b3d; color:var(--text); }
+.segmented button.active { border-color:var(--accent2); background:#21413f; color:var(--text); }
+.direction-button { font-weight:700; }
 .tree-viewport {
   flex:1; min-height:0; position:relative; overflow:hidden;
   cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; background-color:#151821;
@@ -341,7 +354,7 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 }
 .tree-node:focus-visible { outline:3px solid var(--accent2); outline-offset:3px; }
 .tree-help { display:none; }
-#treePanel:has(.card-mode) :is(#fitBtn,#treeDirectionBtn,#zoomOutBtn,#zoomInBtn) { display:none; }
+#treePanel:has(.card-mode) .layout-group { display:none; }
 .card-view { padding:12px; display:flex; flex-direction:column; gap:10px; min-width:0; }
 .card-view[hidden] { display:none; }
 .card-row {
@@ -394,7 +407,7 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 .node-flag { color:#f1c66d; font-size:15px; line-height:1; font-weight:900; }
 .tree-node.flagged { border:2px solid #e6b85c; box-shadow:0 0 0 3px #e6b85c33,0 3px 10px #0004; }
 .tree-node.flagged.active { border-color:#e6b85c; }
-#flagList { max-width:180px; min-width:130px; min-height:38px; border:1px solid var(--line); border-radius:8px; background:var(--panel2); color:var(--text); padding:7px 9px; font:inherit; }
+#flagList { max-width:170px; min-width:120px; min-height:34px; border:1px solid var(--line); border-radius:8px; background:var(--panel2); color:var(--text); padding:7px 9px; font:inherit; }
 @media(max-width:850px) { #flagList { max-width:145px; min-width:110px; font-size:12px; } }
 .node-card-top { display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:12px; font-weight:800; }
 .mini-board { container-type:inline-size; display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); aspect-ratio:1; width:100%; overflow:hidden; border-radius:5px; border:1px solid #0005; }
@@ -816,26 +829,37 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; backdrop-filter:blur(
 
   <section class="panel" id="treePanel">
     <div class="tree-toolbar" aria-label="Tree navigation and view controls">
-      <button class="tree-nav-button" id="treeBackBtn" title="Go to the parent position">← Back</button>
-      <button class="tree-nav-button" id="treeForwardBtn" title="Follow the child with the deepest continuation">Forward →</button>
-      <button id="startPositionBtn" title="Return to the starting position">Starting Position</button>
-      <button id="currentPositionBtn" title="Bring the current position into view">Current Position</button>
-      <button id="longestBtn" title="Jump to a deepest leaf in the tree">Longest Path</button>
-      <button id="fitBtn" title="Fit the entire tree in view">Fit Tree</button>
-      <button id="zoomOutBtn" class="mobile-zoom" aria-label="Zoom tree out">−</button>
-      <button id="zoomInBtn" class="mobile-zoom" aria-label="Zoom tree in">+</button>
-      <button id="treeDirectionBtn" class="direction-button" title="Cycle between top-down, bottom-up, left-to-right and right-to-left layouts">Tree Layout: Top-Down ↓</button>
-      <button id="treeViewBtn" class="view-button active" title="Show the node map" aria-pressed="true">Tree Map View</button>
-      <button id="cardViewBtn" class="view-button" title="Show positions as cards" aria-pressed="false">Card View</button>
-      <button id="goalViewBtn" class="view-button" title="Show only fork, flagged, and target positions" aria-pressed="false">Goal View</button>
-      <button id="targetBtn" title="Set the current position as the target to progress toward">🎯 Set Target</button>
-      <button id="gotoTargetBtn" title="Jump to the target position" disabled>Go to Target</button>
-      <button id="targetBackBtn" title="Step back along the target path toward the start" disabled>◀ Toward Start</button>
-      <button id="targetForwardBtn" title="Step forward along the target path" disabled>Toward Target ▶</button>
-      <button id="toggleFlagBtn" title="Flag or unflag the selected position">⚑ Flag Position</button>
-      <button id="previousFlagBtn" title="Go to the previous flagged position">← Previous Flag</button>
-      <button id="nextFlagBtn" title="Go to the next flagged position">Next Flag →</button>
-      <select id="flagList" aria-label="Flagged positions" title="Jump directly to a flagged position"><option value="">Flag list (0)</option></select>
+      <div class="toolbar-group segmented" role="group" aria-label="View">
+        <button id="treeViewBtn" class="view-button active" title="Show the node map" aria-pressed="true">Tree Map</button>
+        <button id="cardViewBtn" class="view-button" title="Show positions as cards" aria-pressed="false">Cards</button>
+        <button id="goalViewBtn" class="view-button" title="Show only fork, flagged, and target positions" aria-pressed="false">Goal</button>
+      </div>
+      <div class="toolbar-group" role="group" aria-label="Navigate">
+        <span class="toolbar-group-label" aria-hidden="true">Go</span>
+        <button id="treeBackBtn" title="Go to the parent position">← Back</button>
+        <button id="treeForwardBtn" title="Follow the child with the deepest continuation">Forward →</button>
+        <button id="startPositionBtn" title="Return to the starting position">Start</button>
+        <button id="currentPositionBtn" title="Bring the current position into view">Current</button>
+        <button id="longestBtn" title="Jump to a deepest leaf in the tree">Longest</button>
+      </div>
+      <div class="toolbar-group" role="group" aria-label="Target">
+        <button id="targetBtn" title="Set the current position as the target to progress toward">🎯 Set Target</button>
+        <button id="gotoTargetBtn" title="Jump to the target position" disabled>Go</button>
+        <button id="targetBackBtn" class="icon-btn" title="Step back along the target path toward the start" aria-label="Step toward start along target path" disabled>◀</button>
+        <button id="targetForwardBtn" class="icon-btn" title="Step forward along the target path" aria-label="Step toward target" disabled>▶</button>
+      </div>
+      <div class="toolbar-group" role="group" aria-label="Flags">
+        <button id="toggleFlagBtn" title="Flag or unflag the selected position">⚑ Flag</button>
+        <button id="previousFlagBtn" class="icon-btn" title="Go to the previous flagged position" aria-label="Previous flag">←</button>
+        <button id="nextFlagBtn" class="icon-btn" title="Go to the next flagged position" aria-label="Next flag">→</button>
+        <select id="flagList" aria-label="Flagged positions" title="Jump directly to a flagged position"><option value="">Flag list (0)</option></select>
+      </div>
+      <div class="toolbar-group layout-group" role="group" aria-label="Tree layout and zoom">
+        <button id="fitBtn" title="Fit the entire tree in view">Fit</button>
+        <button id="zoomOutBtn" class="mobile-zoom icon-btn" aria-label="Zoom tree out" title="Zoom out">−</button>
+        <button id="zoomInBtn" class="mobile-zoom icon-btn" aria-label="Zoom tree in" title="Zoom in">+</button>
+        <button id="treeDirectionBtn" class="direction-button" title="Cycle between top-down, bottom-up, left-to-right and right-to-left layouts">Layout: Top-Down ↓</button>
+      </div>
     </div>
     <div class="tree-viewport" id="treeViewport">
       <div class="card-view" id="cardView" hidden aria-label="Node card view"></div>
@@ -1161,7 +1185,7 @@ function renderFlagControls() {
   });
   list.value=flagged.some(node=>node.id===previousValue) ? previousValue : "";
   const index=flagged.findIndex(node=>node.id===currentId);
-  $("toggleFlagBtn").textContent=nodes[currentId]?.flagged ? "⚑ Unflag Position" : "⚑ Flag Position";
+  $("toggleFlagBtn").textContent=nodes[currentId]?.flagged ? "⚑ Unflag" : "⚑ Flag";
   $("toggleFlagBtn").classList.toggle("active",!!nodes[currentId]?.flagged);
   $("previousFlagBtn").disabled=flagged.length===0;
   $("nextFlagBtn").disabled=flagged.length===0;
@@ -2520,12 +2544,55 @@ function renderTree() {
 
 function updateDirectionButton() {
   const direction=DIRECTIONS.find(d => d.key===treeDirection);
-  $("treeDirectionBtn").textContent="Tree Layout: "+direction.label;
+  $("treeDirectionBtn").textContent="Layout: "+direction.label;
 }
 
 function applyTreeTransform() {
   $("treeCanvas").style.transform=
     `translate(${treeX}px, ${treeY}px) scale(${treeScale})`;
+}
+
+// Smooth tree transform animation: wheel zoom, zoom buttons, Fit, and
+// focus jumps ease toward a target transform with rAF interpolation
+// instead of snapping. Wheel deltas accumulate into the target, and the
+// world point under the cursor stays anchored throughout. Pan and
+// instant centering cancel the animation so nothing fights the user.
+let zoomAnim = null; // {raf, targetScale, targetX, targetY}
+function cancelZoomAnimation() {
+  if (!zoomAnim) return;
+  cancelAnimationFrame(zoomAnim.raf);
+  zoomAnim = null;
+}
+function animateTreeTransform(targetScale,targetX,targetY) {
+  treeHasFit = true;
+  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  if (reduced || typeof requestAnimationFrame !== "function") {
+    cancelZoomAnimation();
+    treeScale = targetScale; treeX = targetX; treeY = targetY;
+    applyTreeTransform();
+    return;
+  }
+  if (!zoomAnim) zoomAnim = {raf:0,targetScale,targetX,targetY};
+  else Object.assign(zoomAnim,{targetScale,targetX,targetY});
+  cancelAnimationFrame(zoomAnim.raf);
+  const step = () => {
+    if (!zoomAnim) return;
+    const k = .18;
+    treeScale += (zoomAnim.targetScale-treeScale)*k;
+    treeX += (zoomAnim.targetX-treeX)*k;
+    treeY += (zoomAnim.targetY-treeY)*k;
+    if (Math.abs(zoomAnim.targetScale-treeScale) < .0005 &&
+        Math.abs(zoomAnim.targetX-treeX) < .5 &&
+        Math.abs(zoomAnim.targetY-treeY) < .5) {
+      treeScale = zoomAnim.targetScale;
+      treeX = zoomAnim.targetX;
+      treeY = zoomAnim.targetY;
+      zoomAnim = null;
+    }
+    applyTreeTransform();
+    if (zoomAnim) zoomAnim.raf = requestAnimationFrame(step);
+  };
+  zoomAnim.raf = requestAnimationFrame(step);
 }
 
 function fitTree() {
@@ -2541,17 +2608,17 @@ function fitTree() {
   const availableW=Math.max(1,vp.clientWidth-margin*2);
   const availableH=Math.max(1,vp.clientHeight-margin*2);
 
-  treeScale=Math.min(availableW/contentW,availableH/contentH,2.2);
-  treeScale=Math.max(MIN_TREE_SCALE,treeScale);
+  const targetScale=Math.max(MIN_TREE_SCALE,
+    Math.min(availableW/contentW,availableH/contentH,2.2));
 
   // Center the actual rendered canvas, including negative-coordinate layouts.
-  treeX=(vp.clientWidth-contentW*treeScale)/2;
-  treeY=(vp.clientHeight-contentH*treeScale)/2;
-  treeHasFit=true;
-  applyTreeTransform();
+  animateTreeTransform(targetScale,
+    (vp.clientWidth-contentW*targetScale)/2,
+    (vp.clientHeight-contentH*targetScale)/2);
 }
 
 function centerNode(id) {
+  cancelZoomAnimation();
   const {layout,minX,minY}=computeTreeLayout();
   const p=layout[id];
   if (!p) return;
@@ -2582,15 +2649,13 @@ function focusNode(id) {
 
   const nodeX=layout[id].x+(TREE_PAD-minX);
   const nodeY=layout[id].y+(TREE_PAD-minY);
-  const targetScale=Math.min(FOCUS_MAX_SCALE,
+  const targetScale=Math.max(MIN_TREE_SCALE,Math.min(FOCUS_MAX_SCALE,
     vp.clientHeight*FOCUS_FILL/NODE_H,
-    vp.clientWidth*FOCUS_FILL/NODE_W);
-  treeScale=Math.max(MIN_TREE_SCALE,targetScale);
+    vp.clientWidth*FOCUS_FILL/NODE_W));
 
-  treeX=vp.clientWidth/2-nodeX*treeScale;
-  treeY=vp.clientHeight/2-nodeY*treeScale;
-  treeHasFit=true;
-  applyTreeTransform();
+  animateTreeTransform(targetScale,
+    vp.clientWidth/2-nodeX*targetScale,
+    vp.clientHeight/2-nodeY*targetScale);
 }
 
 // Jump buttons (Go to Target, flag navigation, Back/Forward, target
@@ -2613,15 +2678,15 @@ function zoomTree(factor,cx,cy) {
   const rect=vp.getBoundingClientRect();
   const px=cx==null ? vp.clientWidth/2 : cx-rect.left;
   const py=cy==null ? vp.clientHeight/2 : cy-rect.top;
-  const oldScale=treeScale;
-  const nextScale=Math.max(MIN_TREE_SCALE,Math.min(MAX_TREE_SCALE,oldScale*factor));
-  const worldX=(px-treeX)/oldScale;
-  const worldY=(py-treeY)/oldScale;
-  treeScale=nextScale;
-  treeX=px-worldX*nextScale;
-  treeY=py-worldY*nextScale;
-  treeHasFit=true;
-  applyTreeTransform();
+  // Accumulate from the animation target (not the mid-flight transform)
+  // so rapid wheel ticks compound, anchored on the cursor's world point.
+  const base = zoomAnim
+    ? {scale:zoomAnim.targetScale,x:zoomAnim.targetX,y:zoomAnim.targetY}
+    : {scale:treeScale,x:treeX,y:treeY};
+  const nextScale=Math.max(MIN_TREE_SCALE,Math.min(MAX_TREE_SCALE,base.scale*factor));
+  const worldX=(px-base.x)/base.scale;
+  const worldY=(py-base.y)/base.scale;
+  animateTreeTransform(nextScale,px-worldX*nextScale,py-worldY*nextScale);
 }
 
 $("treeViewport").addEventListener("wheel",e => {
@@ -2629,10 +2694,14 @@ $("treeViewport").addEventListener("wheel",e => {
   // gesture is reserved for zooming only while the map itself is visible.
   if ($("treeViewport").classList.contains("card-mode")) return;
   e.preventDefault();
-  zoomTree(e.deltaY<0 ? 1.04 : 1/1.04,e.clientX,e.clientY);
+  const vp=$("treeViewport");
+  const delta=e.deltaY*(e.deltaMode===1 ? 16 : e.deltaMode===2 ? vp.clientHeight : 1);
+  const factor=Math.max(.82,Math.min(1.22,Math.exp(-delta*.0016)));
+  zoomTree(factor,e.clientX,e.clientY);
 },{passive:false});
 
 $("treeViewport").addEventListener("pointerdown",e => {
+  cancelZoomAnimation();
   if (panState || viewMode !== "tree" || (e.button!==0 && e.button!==1)) return;
   if (e.button===0 && e.target.closest(".tree-node")) return;
   e.preventDefault();

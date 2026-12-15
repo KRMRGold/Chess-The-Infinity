@@ -23,7 +23,11 @@ test("runtime files, offline cache, and candidate version stay in sync", () => {
   assert.match(offline, /"tree-utils\.js"/, "offline cache includes tree-utils.js");
   assert.match(offline, /skipWaiting/, "new worker activates without waiting for tabs to close");
   assert.match(index, /controllerchange/, "page reloads once when a new worker takes over");
-  assert.match(index, /treeX=vp\.clientWidth\/2-nodeX\*treeScale/, "focus buttons center the node itself");
+  assert.match(index, /vp\.clientWidth\/2-nodeX\*targetScale/, "focus buttons center the node itself");
+  assert.match(index, /function animateTreeTransform/, "tree zoom animates smoothly");
+  assert.match(index, /prefers-reduced-motion/, "zoom animation respects reduced motion");
+  assert.equal((index.match(/class="toolbar-group[ "]/g) || []).length, 5, "toolbar controls are grouped");
+  assert.match(index, /#treePanel:has\(\.card-mode\) \.layout-group/, "layout group hides in card mode");
   assert.match(index, /vp\.clientHeight\*FOCUS_FILL\/NODE_H/, "focus zoom fills viewport height with the card");
   assert.doesNotMatch(index, /id="pinBtn"|id="gotoPinBtn"/, "pin buttons removed (target supersedes pin)");
   assert.doesNotMatch(index, /"Ply "/, "no user-facing Ply label");
