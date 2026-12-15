@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.44.0</title>
+<title>Chess the Infinity v1.45.1</title>
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
 <script src="vendor/pgn-parser.js"></script>
@@ -183,9 +183,7 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 }
 /* One shared chip style for side / turn / map so the banner reads as a set. */
 .orientation-banner .orientation-side,
-.orientation-banner .orientation-turn,
-.orientation-banner .orientation-map .white-chip,
-.orientation-banner .orientation-map .black-chip {
+.orientation-banner .orientation-turn {
   display:inline-flex;
   align-items:center;
   justify-content:center;
@@ -208,16 +206,6 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
   font-weight:900;
   letter-spacing:.8px;
 }
-.orientation-banner .orientation-map {
-  display:flex;
-  align-items:center;
-  justify-content:flex-end;
-  justify-self:end;
-  gap:5px;
-  flex-wrap:nowrap;
-  color:var(--muted);
-  font-size:11px;
-}
 .orientation-banner .white-chip,
 .orientation-banner .orientation-turn.white-to-move {
   background:#fff;
@@ -234,7 +222,6 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
   .orientation-banner { grid-template-columns:1fr; justify-items:stretch; }
   .orientation-banner .orientation-side,
   .orientation-banner .orientation-turn { justify-self:stretch; }
-  .orientation-banner .orientation-map { justify-self:center; justify-content:center; }
 }
 .toolbar {
   display:flex;
@@ -313,11 +300,11 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 .card-view { padding:12px; display:flex; flex-direction:column; gap:10px; min-width:0; }
 .card-view[hidden] { display:none; }
 .card-row {
-  --card-width:136px;
+  --card-width:150px;
   min-width:0; padding:8px; border:1px solid var(--line); border-radius:12px;
   background:var(--panel);
 }
-.card-row.current-line {
+.card-row.timeline-row {
   border-color:color-mix(in srgb,var(--accent2) 42%,var(--line));
   background:color-mix(in srgb,var(--accent2) 6%,var(--panel));
 }
@@ -330,11 +317,12 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
   display:flex; gap:8px; min-width:0; overflow-x:auto; overflow-y:hidden;
   padding:5px 4px 8px; scroll-snap-type:x proximity; scrollbar-width:thin;
 }
-.current-line .card-track { overscroll-behavior-x:none; }
-.current-line .card-track::before,
-.current-line .card-track::after {
-  content:""; flex:0 0 max(0px,calc((100% - var(--card-width))/2 - 8px));
-}
+.card-track { overscroll-behavior-x:none; align-items:flex-start; }
+.timeline-item { flex:0 0 var(--card-width); display:flex; flex-direction:column; gap:5px; min-width:0; }
+.timeline-item .node-card { flex:none; width:100%; }
+.branch-chips { display:flex; flex-wrap:wrap; gap:4px; }
+.branch-chip { padding:4px 8px; font-size:11px; font-weight:700; border-radius:999px; color:var(--muted); }
+.branch-chip:hover { color:var(--text); border-color:var(--accent); }
 .node-card {
   flex:0 0 var(--card-width); min-width:0; padding:7px;
   border:1px solid var(--line); border-radius:9px;
@@ -358,7 +346,6 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 .goal-empty { padding:30px; color:var(--muted); text-align:center; line-height:1.5; }
 .view-button.active { border-color:var(--accent2); background:#21413f; }
 .node-card.active.flagged { box-shadow:inset 0 0 0 1px var(--accent2); }
-.card-alternatives { margin:2px 0 0; font-size:13px; color:var(--muted); }
 .node-flag { color:#f1c66d; font-size:15px; line-height:1; font-weight:900; }
 .tree-node.flagged { border:2px solid #e6b85c; box-shadow:0 0 0 3px #e6b85c33,0 3px 10px #0004; }
 .tree-node.flagged.active { border-color:#e6b85c; }
@@ -700,7 +687,6 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; }
   .orientation-banner { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:4px; font-size:11px; padding:5px 7px; }
   .orientation-banner .orientation-side { justify-self:stretch; }
   .orientation-banner .orientation-turn { justify-self:stretch; }
-  .orientation-banner .orientation-map { display:none; }
   .board-controls-header .header-turn-label { display:none; }
   .tree-toolbar button,.board-controls-header button,.engine-controls button,.engine-controls select,.toolbar button {
     min-height:42px; font-size:13px;
@@ -759,11 +745,6 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; }
     <div class="orientation-banner" id="orientationBanner" role="status" aria-live="polite">
       <span class="orientation-side white-chip" id="orientationSide">WHITE AT BOTTOM</span>
       <span class="orientation-turn" id="orientationTurn">WHITE TO MOVE</span>
-      <span class="orientation-map" id="orientationMap">
-        <span class="white-chip">TOP: BLACK</span>
-        <span aria-hidden="true">↓</span>
-        <span class="black-chip">BOTTOM: WHITE</span>
-      </span>
     </div>
     <div class="board-area" id="boardArea">
       <div class="board" id="board" role="group" aria-label="Chessboard. Tab to a square, use arrow keys to move between squares, and press Enter or Space to select a piece or destination."></div>
@@ -834,7 +815,7 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; }
         <button id="promoteBtn" title="Make the current position's path the main line" disabled>Promote</button>
       </div>
       <div class="toolbar-group" role="group" aria-label="Target">
-        <button id="targetBtn" title="Set the current position as the target to progress toward">🎯 Set Target</button>
+        <button id="targetBtn" title="Set the current position as the target to progress toward">Set Target</button>
         <button id="gotoTargetBtn" title="Jump to the target position" disabled>Go</button>
         <button id="targetBackBtn" class="icon-btn" title="Step back along the target path toward the start" aria-label="Step toward start along target path" disabled>◀</button>
         <button id="targetForwardBtn" class="icon-btn" title="Step forward along the target path" aria-label="Step toward target" disabled>▶</button>
@@ -1231,7 +1212,7 @@ function renderTargetControls() {
   const targetBtn=$("targetBtn"), gotoBtn=$("gotoTargetBtn");
   if (!targetBtn || !gotoBtn) return;
   const isTargetHere = targetId !== null && targetId === currentId;
-  targetBtn.textContent = isTargetHere ? "🎯 Clear Target" : "🎯 Set Target";
+  targetBtn.textContent = isTargetHere ? "Clear Target" : "Set Target";
   targetBtn.classList.toggle("active",isTargetHere);
   targetBtn.title = isTargetHere
     ? "Clear the target position"
@@ -1712,9 +1693,6 @@ function renderBoard() {
     : "White side at bottom · files a → h";
   $("orientationSide").textContent = flipped ? "BLACK AT BOTTOM" : "WHITE AT BOTTOM";
   $("orientationSide").className = flipped ? "orientation-side black-chip" : "orientation-side white-chip";
-  $("orientationMap").innerHTML = flipped
-    ? '<span class="white-chip">TOP: WHITE</span><span aria-hidden="true">↓</span><span class="black-chip">BOTTOM: BLACK</span>'
-    : '<span class="black-chip">TOP: BLACK</span><span aria-hidden="true">↓</span><span class="white-chip">BOTTOM: WHITE</span>';
 
   // Rebuilding squares would otherwise drop keyboard focus to <body> after
   // selection, navigation, theme preview, or a move.
@@ -2201,7 +2179,7 @@ function renderNodeCard(n, goalEntry = null) {
     };
     if (goalEntry?.fork) addBadge("Fork","fork");
     if (goalEntry?.flagged) addBadge("⚑ Flagged","flagged-badge");
-    if (isTarget) addBadge("🎯 Target","target-badge");
+    if (isTarget) addBadge("Target","target-badge");
     if (active) addBadge("Current","current-badge");
     el.appendChild(badges);
   }
@@ -2231,80 +2209,91 @@ function renderCardView(revealCurrent = false) {
   const viewport = $("treeViewport");
   const savedTop = viewport.scrollTop;
   const focusedNodeId = view.contains(document.activeElement) ? document.activeElement.dataset.nodeId : null;
-  const savedScroll = new Map([...view.querySelectorAll(".card-row")].map(row =>
-    [row.dataset.rowKey,row.querySelector(".card-track").scrollLeft]));
+  const savedScroll = view.querySelector(".card-track")?.scrollLeft || 0;
 
-  const addRow = (rowKey, title, subtitle, nodeList, isCurrent = false) => {
-    const row = document.createElement("section");
-    row.className = "card-row" + (isCurrent ? " current-line" : "");
-    row.dataset.rowKey = rowKey;
-    const head = document.createElement("div");
-    head.className = "card-row-head";
-    const labels = document.createElement("div");
-    const heading = document.createElement("h3");
-    heading.textContent = title;
-    const detail = document.createElement("small");
-    detail.textContent = subtitle;
-    labels.append(heading,detail);
-    head.appendChild(labels);
-
-    const track = document.createElement("div");
-    track.className = "card-track";
-    for (const node of nodeList) track.appendChild(renderNodeCard(node));
-
-    if (nodeList.length > 1) {
-      const controls = document.createElement("div");
-      controls.className = "card-row-controls";
-      for (const [direction, glyph, label] of [[-1,"‹","left"],[1,"›","right"]]) {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "card-arrow";
-        button.textContent = glyph;
-        button.setAttribute("aria-label","Scroll " + title + " " + label);
-        button.addEventListener("click",() => track.scrollBy({left:direction*track.clientWidth*.8,behavior:"smooth"}));
-        controls.appendChild(button);
-      }
-      head.appendChild(controls);
-    }
-    row.append(head,track);
-    view.appendChild(row);
-    track.scrollLeft = savedScroll.get(rowKey) || 0;
-  };
-
-  const activeLine = pathTo(currentId).map(id => nodes[id]);
-  const activeIndex = activeLine.length - 1;
-  const alternatives = [];
-  let leaf = activeLine.at(-1);
-  while (leaf.children.length) {
-    leaf = nodes[leaf.children[0]];
-    activeLine.push(leaf);
+  // One timeline: root -> current, then keep following the first move
+  // continuation to the end of that branch (plus a result node if present).
+  const timeline = pathTo(currentId).map(id => nodes[id]);
+  const activeIndex = timeline.length - 1;
+  let leaf = timeline.at(-1);
+  for (;;) {
+    const next = (leaf.children || []).map(id => nodes[id]).find(child => child?.move);
+    if (!next) break;
+    timeline.push(next);
+    leaf = next;
   }
-  const nearestFirst = activeLine.map((node,index) => ({node,index}))
-    .sort((a,b) => Math.abs(a.index-activeIndex)-Math.abs(b.index-activeIndex));
-  for (const {node,index} of nearestFirst) {
-    for (const childId of node.children) {
-      if (childId !== activeLine[index+1]?.id) alternatives.push({parent:node,start:nodes[childId]});
-    }
-  }
+  const resultChild = (leaf.children || []).map(id => nodes[id]).find(child => child?.result);
+  if (resultChild) timeline.push(resultChild);
 
   view.replaceChildren();
-  addRow("current","Current line",activeLine.length === 1 ? "Starting position" : "Position " + (activeIndex+1) + " of " + activeLine.length,activeLine,true);
-  if (alternatives.length) {
-    const heading = document.createElement("h2");
-    heading.className = "card-alternatives";
-    heading.textContent = "Alternate lines";
-    view.appendChild(heading);
-  }
-  for (const {parent,start} of alternatives) {
-    const line = [];
-    let node = start;
-    while (node) {
-      line.push(node);
-      for (const childId of node.children.slice(1)) alternatives.push({parent:node,start:nodes[childId]});
-      node = nodes[node.children[0]];
+  const row = document.createElement("section");
+  row.className = "card-row timeline-row";
+  const head = document.createElement("div");
+  head.className = "card-row-head";
+  const labels = document.createElement("div");
+  const heading = document.createElement("h3");
+  heading.textContent = "Timeline";
+  const detail = document.createElement("small");
+  detail.textContent = timeline.length === 1 ? "Starting position" :
+    "Position " + (activeIndex+1) + " of " + timeline.length;
+  labels.append(heading,detail);
+  head.appendChild(labels);
+
+  const track = document.createElement("div");
+  track.className = "card-track";
+  track.addEventListener("wheel",e => {
+    const raw = e.deltaY || e.deltaX;
+    if (!raw) return;
+    const delta = raw*(e.deltaMode===1 ? 16 : e.deltaMode===2 ? track.clientWidth : 1);
+    const max = track.scrollWidth - track.clientWidth;
+    if (max<=0 || (delta>0 && track.scrollLeft>=max-1) || (delta<0 && track.scrollLeft<=0)) return;
+    e.preventDefault();
+    track.scrollLeft = Math.max(0,Math.min(max,track.scrollLeft+delta));
+  },{passive:false});
+
+  for (const node of timeline) {
+    const item = document.createElement("div");
+    item.className = "timeline-item";
+    item.appendChild(renderNodeCard(node));
+    // Branch chips: other moves that were possible instead of this one.
+    const parent = nodes[node.parentId];
+    const siblings = parent ? (parent.children || []).map(id => nodes[id])
+      .filter(child => child?.move && child.id !== node.id) : [];
+    if (siblings.length) {
+      const chips = document.createElement("div");
+      chips.className = "branch-chips";
+      for (const sibling of siblings) {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "branch-chip";
+        chip.textContent = "also " + cardMoveLabel(sibling);
+        chip.title = "Switch the timeline to this branch";
+        chip.setAttribute("aria-label","Switch timeline to branch " + cardMoveLabel(sibling));
+        chip.addEventListener("click",() => gotoNode(sibling.id));
+        chips.appendChild(chip);
+      }
+      item.appendChild(chips);
     }
-    addRow(start.id,cardMoveLabel(start),parent.id === rootId ? "From the starting position" : "From " + cardMoveLabel(parent),line);
+    track.appendChild(item);
   }
+
+  if (timeline.length > 1) {
+    const controls = document.createElement("div");
+    controls.className = "card-row-controls";
+    for (const [direction, glyph, label] of [[-1,"\u25c0","left"],[1,"\u25b6","right"]]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "card-arrow";
+      button.textContent = glyph;
+      button.setAttribute("aria-label","Scroll timeline " + label);
+      button.addEventListener("click",() => track.scrollBy({left:direction*track.clientWidth*.8,behavior:"smooth"}));
+      controls.appendChild(button);
+    }
+    head.appendChild(controls);
+  }
+  row.append(head,track);
+  view.appendChild(row);
+  track.scrollLeft = savedScroll;
 
   if (revealCurrent || lastCardPosition !== currentNode()) revealCurrentCard();
   else viewport.scrollTop = savedTop;
@@ -2336,7 +2325,7 @@ function renderGoalView() {
   if (!entries.length) {
     const empty = document.createElement("div");
     empty.className = "goal-empty";
-    empty.textContent = "No goal positions yet. Branch from a position to create a fork, flag a position with ⚑ Flag Position, or set one as the target with 🎯 Set Target, and it will show up here.";
+    empty.textContent = "No goal positions yet. Branch from a position to create a fork, flag a position with ⚑ Flag Position, or set one as the target with Set Target, and it will show up here.";
     view.appendChild(empty);
     return;
   }
@@ -2551,7 +2540,7 @@ function renderTree() {
 
     el.append(move,renderNodeBoard(n),turn,meta);
     if (n.flagged) { const flag=document.createElement("span"); flag.className="node-flag"; flag.textContent="⚑ FLAGGED"; el.appendChild(flag); }
-    if (n.id===targetId) { const tgt=document.createElement("span"); tgt.className="node-flag"; tgt.style.color="#f0a35e"; tgt.textContent="🎯 TARGET"; el.appendChild(tgt); }
+    if (n.id===targetId) { const tgt=document.createElement("span"); tgt.className="node-flag"; tgt.style.color="#f0a35e"; tgt.textContent="TARGET"; el.appendChild(tgt); }
 
     if (positionStatus) {
       const status=document.createElement("span");
