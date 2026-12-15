@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.46.0</title>
+<title>Chess the Infinity v1.47.0</title>
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
 <script src="vendor/pgn-parser.js"></script>
@@ -298,11 +298,12 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 .tree-node:focus-visible { outline:3px solid var(--accent2); outline-offset:3px; }
 .tree-help { display:none; }
 #treePanel:has(.card-mode) .layout-group { display:none; }
-.card-view { padding:12px; display:flex; flex-direction:column; gap:10px; min-width:0; }
+.card-view { padding:8px; display:flex; flex-direction:column; gap:10px; min-width:0; justify-content:safe center; }
 .card-view[hidden] { display:none; }
 .card-row {
-  --card-width:190px;
-  min-width:0; padding:8px; border:1px solid var(--line); border-radius:12px;
+  --card-width:min(220px,58vw);
+  --card-hero-width:min(300px,78vw);
+  min-width:0; padding:6px; border:1px solid var(--line); border-radius:12px;
   background:var(--panel);
 }
 .card-row.timeline-row {
@@ -316,10 +317,15 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 .card-arrow { width:36px; height:36px; padding:0; font-size:21px; line-height:1; }
 .card-track {
   display:flex; gap:8px; min-width:0; overflow-x:auto; overflow-y:hidden;
-  padding:14px 6px 12px; scroll-snap-type:x proximity; scrollbar-width:thin;
+  /* Inline padding = half the track minus half the hero card, so the
+     first/last card can center and manual scrolling clamps exactly there. */
+  padding:8px max(6px,calc(50% - var(--card-hero-width)/2)) 8px;
+  scroll-snap-type:x proximity; scrollbar-width:thin;
 }
 .card-track { overscroll-behavior-x:none; align-items:flex-start; }
-.timeline-item { flex:0 0 var(--card-width); display:flex; flex-direction:column; gap:5px; min-width:0; }
+.timeline-item { flex:0 0 var(--card-width); display:flex; flex-direction:column; gap:5px; min-width:0; transition:flex-basis .25s ease; }
+.timeline-item.active-item { flex-basis:var(--card-hero-width); }
+@media (prefers-reduced-motion: reduce) { .timeline-item { transition:none; } }
 .timeline-item .node-card { flex:none; width:100%; }
 .branch-chips { display:flex; flex-wrap:wrap; gap:4px; }
 .branch-chip { padding:4px 8px; font-size:11px; font-weight:700; border-radius:999px; color:var(--muted); }
@@ -332,11 +338,19 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 }
 .node-card:hover { border-color:var(--accent); }
 .node-card.active { border-color:var(--accent2); box-shadow:inset 0 0 0 1px var(--accent2); }
-/* Timeline pizzazz: fixed-size cards, pop/dim via transform+opacity only
-   so the current card changing never shifts layout. */
-.timeline-item .node-card { opacity:.68; transform:scale(.95); transition:transform .25s ease,opacity .25s ease,box-shadow .25s ease; }
-.timeline-item .node-card:hover { opacity:.9; }
-.timeline-item .node-card.active { opacity:1; transform:scale(1.04); box-shadow:0 0 0 2px var(--accent2),0 10px 28px #000a,0 0 24px #2dd4bf44; }
+/* Hero timeline: current card is a real 300px, neighbors 220px, dimmed.
+   Width animates via flex-basis on the item (FLIP-seeded in renderCardView
+   since cards are rebuilt each render). */
+.timeline-item .node-card { opacity:.72; transition:opacity .25s ease,box-shadow .25s ease; }
+.timeline-item .node-card:hover { opacity:.92; }
+.timeline-item .node-card.active { opacity:1; box-shadow:0 0 0 2px var(--accent2),0 10px 28px #000a,0 0 24px #2dd4bf44; }
+.timeline-item .node-card-foot { min-height:26px; align-items:center; }
+.node-card-foot.hero-pill {
+  justify-content:center; padding:5px 10px; border:1px solid; border-radius:999px;
+  font-size:11px; font-weight:900; letter-spacing:.6px; white-space:nowrap;
+}
+.node-card-foot.hero-pill.white { background:#fff; color:#171922; border-color:#c9ced8; }
+.node-card-foot.hero-pill.black { background:#171922; color:#fff; border-color:#454b5a; }
 .mini-board { position:relative; }
 .card-arrow-layer { position:absolute; inset:0; z-index:4; pointer-events:none; }
 .last-move-arrow { --arrow-color:#e9b949; --arrow-shadow:#4a3503; opacity:.85; }
@@ -371,7 +385,13 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 @media(max-width:850px) { #flagList { max-width:145px; min-width:110px; font-size:12px; } }
 .node-card-top { display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:12px; font-weight:800; }
 .mini-board { container-type:inline-size; display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); aspect-ratio:1; width:100%; overflow:hidden; border-radius:5px; border:1px solid #0005; }
-.mini-square { display:flex; align-items:center; justify-content:center; aspect-ratio:1; min-width:0; font-family:"Segoe UI Symbol","Noto Sans Symbols 2","DejaVu Sans",sans-serif; font-size:clamp(10px,11.5cqw,24px); line-height:1; }
+.mini-square { position:relative; display:flex; align-items:center; justify-content:center; aspect-ratio:1; min-width:0; font-family:"Segoe UI Symbol","Noto Sans Symbols 2","DejaVu Sans",sans-serif; font-size:clamp(10px,11.5cqw,38px); line-height:1; }
+.coord { position:absolute; z-index:2; pointer-events:none; font-size:clamp(8px,3.4cqw,11px); font-weight:800; line-height:1; font-family:inherit; }
+.coord.rank { left:2px; top:2px; }
+.coord.file { right:2px; bottom:2px; }
+.mini-square.light .coord { color:#5b6b7d; }
+.mini-square.dark .coord { color:#dbe4ee; }
+@container (max-width:140px) { .coord { display:none; } }
 .mini-square.light { background:var(--light-square); }
 .mini-square.dark { background:var(--dark-square); }
 .mini-square.move-from { background-image:linear-gradient(#e9b94966,#e9b94966); }
@@ -712,7 +732,6 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; }
   .engine-controls select { flex:1 1 150px; }
   .mobile-zoom { display:inline-block; }
   .tree-viewport.card-mode .card-view { padding:8px; }
-  .card-row { --card-width:108px; }
   .card-arrow { width:40px; height:40px; }
   .footerbar { flex-wrap:wrap; gap:4px 6px; padding:5px 8px; }
   .tree-help { font-size:10px; left:6px; bottom:6px; max-width:calc(100% - 12px); }
@@ -733,7 +752,6 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; }
   .board-controls-header > div:first-child { flex:1; min-width:80px; }
   .board-controls-header #flipBtn,.board-controls-header #autoFlipBtn { order:initial; }
   .toolbar button { flex-basis:30%; }
-  .card-row { --card-width:96px; }
   .goal-grid .node-card { flex-basis:96px; }
   .tree-help { display:none; }
   .footerbar span:last-child { display:none; }
@@ -2138,7 +2156,24 @@ function computeTreeLayout() {
 let viewMode = "tree"; // "tree" | "card" | "goal"
 let lastCardPosition = null;
 
-function renderMiniBoard(node) {
+function addCoords(square,row,col,flipped) {
+  // Rank down the left edge, file along the bottom, orientation-aware:
+  // cards face the side to move, so black-bottom shows 1..8 / h..a.
+  if (col === 0) {
+    const rank = document.createElement("span");
+    rank.className = "coord rank";
+    rank.textContent = flipped ? String(row+1) : String(8-row);
+    square.appendChild(rank);
+  }
+  if (row === 7) {
+    const file = document.createElement("span");
+    file.className = "coord file";
+    file.textContent = flipped ? "hgfedcba"[col] : "abcdefgh"[col];
+    square.appendChild(file);
+  }
+}
+
+function renderMiniBoard(node, coords = false) {
   const board = document.createElement("div");
   board.className = "mini-board";
   board.setAttribute("aria-hidden","true");
@@ -2163,6 +2198,7 @@ function renderMiniBoard(node) {
       glyph.textContent = PIECES[piece.color][piece.type];
       square.appendChild(glyph);
     }
+    if (coords) addCoords(square,row,col,nodeFlipped);
     board.appendChild(square);
   }
   return board;
@@ -2202,8 +2238,17 @@ function renderNodeCard(n, goalEntry = null, playable = false) {
   const foot = document.createElement("span");
   foot.className = "node-card-foot";
   const turn = n.fen.split(" ")[1] === "b" ? "Black to move" : "White to move";
-  foot.textContent = active ? "Current position" : n.result ? "Game ended" : turn;
-  const boardEl = playable ? renderNodeBoard(n) : renderMiniBoard(n);
+  if (playable && active) {
+    // Hero card footer: side to move + which color is at the bottom,
+    // matching the main-board pill. Cards face the side to move.
+    const black = n.fen.split(" ")[1] === "b";
+    foot.classList.add("hero-pill", black ? "black" : "white");
+    foot.textContent = (n.result ? "GAME ENDED" : black ? "BLACK TO MOVE" : "WHITE TO MOVE") +
+      " \u00b7 " + (black ? "BLACK AT BOTTOM" : "WHITE AT BOTTOM");
+  } else {
+    foot.textContent = active ? "Current position" : n.result ? "Game ended" : turn;
+  }
+  const boardEl = playable ? renderNodeBoard(n,true) : renderMiniBoard(n,true);
   // Last-move arrow on every card; queued premove arrows (numbered) on
   // the active card. Card boards face the side to move.
   const layer = document.createElement("div");
@@ -2281,7 +2326,8 @@ function centerCardInRow(card, behavior = "smooth") {
 
 function revealCurrentCard() {
   $("treeViewport").scrollTop = 0;
-  centerCardInRow($("cardView").querySelector(".node-card.active"),replaying ? "smooth" : "auto");
+  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  centerCardInRow($("cardView").querySelector(".node-card.active"),reduced ? "auto" : "smooth");
 }
 
 
@@ -2424,6 +2470,10 @@ function renderCardView(revealCurrent = false) {
   const savedTop = viewport.scrollTop;
   const focusedNodeId = view.contains(document.activeElement) ? document.activeElement.dataset.nodeId : null;
   const savedScroll = view.querySelector(".card-track")?.scrollLeft || 0;
+  // Cards are rebuilt each render, so seed each item at its previous
+  // width and let flex-basis transition to the new hero/neighbor size.
+  const prevWidths = new Map([...view.querySelectorAll(".timeline-item")]
+    .map(item => [item.dataset.nodeId,item.getBoundingClientRect().width]));
 
   // One timeline: root -> current, then keep following the first move
   // continuation to the end of that branch (plus a result node if present).
@@ -2467,7 +2517,8 @@ function renderCardView(revealCurrent = false) {
 
   for (const node of timeline) {
     const item = document.createElement("div");
-    item.className = "timeline-item";
+    item.className = "timeline-item" + (node.id === currentId ? " active-item" : "");
+    item.dataset.nodeId = node.id;
     item.appendChild(renderNodeCard(node,null,true));
     // Branch chips: other moves that were possible instead of this one.
     const parent = nodes[node.parentId];
@@ -2567,6 +2618,28 @@ function renderCardView(revealCurrent = false) {
   row.append(head,hint,bar,track);
   view.appendChild(row);
   track.scrollLeft = savedScroll;
+  const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  if (!reducedMotion && prevWidths.size) {
+    let seeded = false;
+    for (const item of track.querySelectorAll(".timeline-item")) {
+      const prev = prevWidths.get(item.dataset.nodeId);
+      if (prev && Math.abs(prev - item.getBoundingClientRect().width) > 2) {
+        item.style.flexBasis = prev + "px";
+        seeded = true;
+      }
+    }
+    if (seeded) {
+      void track.offsetWidth; // commit seeded widths before transitioning
+      requestAnimationFrame(() => {
+        for (const item of track.querySelectorAll(".timeline-item")) item.style.flexBasis = "";
+        // Widths settle after ~250ms; recenter the hero exactly then.
+        const forNode = currentId;
+        setTimeout(() => {
+          if (viewMode === "card" && currentId === forNode) revealCurrentCard();
+        },270);
+      });
+    }
+  }
 
   if (revealCurrent || lastCardPosition !== currentNode()) revealCurrentCard();
   else viewport.scrollTop = savedTop;
@@ -2655,7 +2728,7 @@ function setViewMode(mode) {
   }
 }
 
-function renderNodeBoard(n) {
+function renderNodeBoard(n, coords = false) {
   const board = document.createElement("div");
   board.className = "mini-board node-board";
   board.dataset.nodeId = n.id;
@@ -2686,6 +2759,7 @@ function renderNodeBoard(n) {
       glyph.textContent = PIECES[piece.color][piece.type];
       square.appendChild(glyph);
     }
+    if (coords) addCoords(square,row,col,nodeFlipped);
     board.appendChild(square);
   }
   return board;
@@ -3147,6 +3221,9 @@ document.addEventListener("pointerup",e => {
   endNodeDragVisual(drag);
   if (!drag.active) return; // plain click: the click handler selects/moves
   suppressNodeClick = true;
+  // The move re-renders the cards, so the trailing click may never reach
+  // a card handler; clear the flag or it would eat the user's next click.
+  setTimeout(() => { suppressNodeClick = false; },0);
   const node = nodes[drag.nodeId];
   const targetEl = document.elementFromPoint?.(e.clientX, e.clientY)
     ?.closest?.(".node-square");

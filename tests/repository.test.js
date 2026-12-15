@@ -39,7 +39,12 @@ test("runtime files, offline cache, and candidate version stay in sync", () => {
   // Board label and tree footer both number the root as Position 1.
   assert.match(index, /" · Position " \+ \(currentNode\(\)\.ply\+1\)/);
   // Tree View nodes carry playable boards routed through attemptMove.
-  assert.match(index, /function renderNodeBoard\(n\)/);
+  assert.match(index, /function renderNodeBoard\(n, coords = false\)/);
+  // Hero Cards: 300px current / 220px neighbors, coords, orientation pill.
+  assert.match(index, /--card-hero-width:min\(300px,78vw\)/);
+  assert.match(index, /--card-width:min\(220px,58vw\)/);
+  assert.match(index, /function addCoords\(square,row,col,flipped\)/);
+  assert.match(index, /WHITE AT BOTTOM/);
   assert.match(index, /function handleNodeSquareClick\(node, square\)/);
   assert.match(index, /attemptMove\(from, square\)/);
   // Computer-vs-computer spectator mode reuses the engine pipeline.
