@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.43.1</title>
+<title>Chess the Infinity v1.43.2</title>
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
 <script src="vendor/pgn-parser.js"></script>
@@ -743,7 +743,7 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; }
     <button id="importBtn" title="Load a saved JSON tree">Import JSON</button>
     <button id="exportBtn" title="Download the complete tree as JSON">Export JSON</button>
     <button id="importPgnBtn" title="Load a PGN game or variation tree">Import PGN</button>
-    <button id="exportPgnBtn" title="Download the tree as PGN with variations">Export PGN</button>
+    <button id="exportPgnBtn" title="View, copy, or download the tree as PGN with variations">Export PGN</button>
     <button id="newGameBtn" title="Start a new game">New Game</button>
     <button id="appearanceBtn" class="appearance-button" title="Open theme settings">Theme</button>
     <input class="file-input" type="file" id="importFile" accept=".json,application/json">
@@ -949,15 +949,25 @@ function showAppDialog({title="Message",message="",kind="alert",defaultValue="",
     textarea.spellcheck=false;
     body.appendChild(textarea);
     requestAnimationFrame(()=>textarea.focus());
+  } else if(kind==="pgn-export"){
+    const textarea=document.createElement("textarea");
+    textarea.className="app-dialog-textarea";
+    textarea.value=defaultValue;
+    textarea.readOnly=true;
+    textarea.setAttribute("aria-label","Exported PGN");
+    textarea.spellcheck=false;
+    body.appendChild(textarea);
+    requestAnimationFrame(()=>{textarea.focus();textarea.select();});
   } else if(kind==="text"){
     const input=document.createElement("input");input.className="app-dialog-input";input.type="text";input.value=defaultValue;input.placeholder=placeholder;input.autocomplete="off";input.setAttribute("aria-label",title);body.appendChild(input);
     input.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();settle(input.value);}});
     requestAnimationFrame(()=>{input.focus();input.select();});
   }
-  const addButton=(label,value,className="")=>{const button=document.createElement("button");button.type="button";button.textContent=label;if(className)button.className=className;button.addEventListener("click",()=>{if(kind==="text"&&value==="submit"){const input=body.querySelector("input");settle(input?input.value:"");}else if(kind==="select"&&value==="submit"){settle(Number(body.querySelector("select").value));}else if(kind==="pgn-import"&&value==="paste"){const textarea=body.querySelector("textarea");const text=textarea?textarea.value.trim():"";if(!text){if(textarea)textarea.focus();return;}settle({type:"paste",text});}else settle(value);});actions.appendChild(button);};
+  const addButton=(label,value,className="")=>{const button=document.createElement("button");button.type="button";button.textContent=label;if(className)button.className=className;button.addEventListener("click",()=>{if(kind==="text"&&value==="submit"){const input=body.querySelector("input");settle(input?input.value:"");}else if(kind==="select"&&value==="submit"){settle(Number(body.querySelector("select").value));}else if(kind==="pgn-export"&&value==="copy"){const textarea=body.querySelector("textarea");if(textarea){textarea.focus();textarea.select();const done=()=>{button.textContent="Copied!";setTimeout(()=>{button.textContent="Copy";},1500);};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(textarea.value).then(done,()=>{try{document.execCommand("copy");done();}catch{}});else{try{document.execCommand("copy");done();}catch{}}}return;}else if(kind==="pgn-import"&&value==="paste"){const textarea=body.querySelector("textarea");const text=textarea?textarea.value.trim():"";if(!text){if(textarea)textarea.focus();return;}settle({type:"paste",text});}else settle(value);});actions.appendChild(button);};
   if(kind==="confirm"){addButton("Cancel",false);addButton("Confirm",true,"primary");}
   else if(kind==="text" || kind==="select"){addButton("Cancel",null);addButton("OK","submit","primary");}
   else if(kind==="pgn-import"){addButton("Cancel",null);addButton("Upload file",{type:"file"});addButton("Import pasted PGN","paste","primary");}
+  else if(kind==="pgn-export"){addButton("Close",null);addButton("Copy","copy");addButton("Download","download","primary");}
   else if(kind==="promotion")addButton("Cancel",null);
   else addButton("OK",true,"primary");
   return new Promise(resolve=>{appDialogResolver=resolve;appDialogEl.showModal();});
@@ -3165,10 +3175,11 @@ $("exportBtn").addEventListener("click",() => {
   downloadTextFile("chess-the-infinity.json",JSON.stringify(exportData(),null,2),"application/json");
 });
 
-$("exportPgnBtn").addEventListener("click",() => {
+$("exportPgnBtn").addEventListener("click",async () => {
   try {
-    downloadTextFile("chess-the-infinity.pgn",
-      buildPgnExport(nodes,rootId,pgnMetadata),"application/x-chess-pgn");
+    const pgn=buildPgnExport(nodes,rootId,pgnMetadata);
+    const choice=await showAppDialog({title:"Export PGN",message:"Copy the PGN, or download it as a file.",kind:"pgn-export",defaultValue:pgn});
+    if(choice==="download")downloadTextFile("chess-the-infinity.pgn",pgn,"application/x-chess-pgn");
   } catch (err) {
     appAlert("Couldn't export PGN: "+err.message);
   }
