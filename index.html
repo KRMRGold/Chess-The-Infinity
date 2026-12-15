@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.39.1</title>
+<title>Chess the Infinity v1.39.2</title>
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
 <script src="vendor/pgn-parser.js"></script>
@@ -333,6 +333,12 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
   border:3px solid #1d7a6fcc; pointer-events:none;
 }
 .node-square.drag-source .mini-piece { opacity:.45; }
+.node-square.drag-over { box-shadow:inset 0 0 0 3px var(--accent2); }
+.node-drag-ghost {
+  position:fixed; z-index:1000; pointer-events:none; margin:0;
+  transform:translate(-50%,-55%) scale(1.15); cursor:grabbing; user-select:none;
+  filter:drop-shadow(0 6px 8px #0009); line-height:1;
+}
 .tree-node:focus-visible { outline:3px solid var(--accent2); outline-offset:3px; }
 .tree-help { display:none; }
 #treePanel:has(.card-mode) :is(#fitBtn,#treeDirectionBtn,#zoomOutBtn,#zoomInBtn) { display:none; }
@@ -962,7 +968,7 @@ const SIDE_LEVEL_GAP = 246;
 const SIDE_BRANCH_GAP = 304;
 const TREE_PAD = 16;
 const MIN_TREE_SCALE = .003;
-const MAX_TREE_SCALE = 4;
+const MAX_TREE_SCALE = 2.5;
 const MIN_COMPUTER_MOVE_MS = 700;
 // Spectator play paces moves a little slower so each position can be read
 // before the next search lands (search time counts toward the delay).
@@ -1392,7 +1398,7 @@ annotationBoard.addEventListener("pointerdown",event => {
   annotationBoard.setPointerCapture(event.pointerId);
 });
 window.addEventListener("pointermove",event => {
-  if (arrowDraft?.pointerId !== event.pointerId) return;
+  if (!arrowDraft || arrowDraft.pointerId !== event.pointerId) return;
   const to = squareAtPointer(event);
   if (to === arrowDraft.to) return;
   arrowDraft.to = to;
@@ -1415,7 +1421,7 @@ window.addEventListener("pointerup",event => {
 });
 for (const type of ["pointercancel","lostpointercapture"]) {
   annotationBoard.addEventListener(type,event => {
-    if (arrowDraft?.pointerId !== event.pointerId) return;
+    if (!arrowDraft || arrowDraft.pointerId !== event.pointerId) return;
     arrowDraft = null;
     renderBoardAnnotations();
   });
@@ -2623,7 +2629,7 @@ $("treeViewport").addEventListener("wheel",e => {
   // gesture is reserved for zooming only while the map itself is visible.
   if ($("treeViewport").classList.contains("card-mode")) return;
   e.preventDefault();
-  zoomTree(e.deltaY<0 ? 1.09 : 1/1.09,e.clientX,e.clientY);
+  zoomTree(e.deltaY<0 ? 1.04 : 1/1.04,e.clientX,e.clientY);
 },{passive:false});
 
 $("treeViewport").addEventListener("pointerdown",e => {
@@ -2650,27 +2656,77 @@ $("treeViewport").addEventListener("pointerup",stopPan);
 $("treeViewport").addEventListener("pointercancel",stopPan);
 $("treeViewport").addEventListener("lostpointercapture",stopPan);
 
+function endNodeDragVisual(drag) {
+  drag.ghost?.remove();
+  drag.ghost = null;
+  drag.overEl?.classList.remove("drag-over");
+  drag.overEl = null;
+  drag.squareEl.classList.remove("drag-source");
+}
 document.addEventListener("pointermove",e => {
-  if (!nodeDrag || nodeDrag.active) return;
-  if (Math.hypot(e.clientX-nodeDrag.x, e.clientY-nodeDrag.y) > 6) {
-    nodeDrag.active = true;
-    nodeDrag.squareEl.classList.add("drag-source");
+  if (!nodeDrag) return;
+  const drag = nodeDrag;
+  if (!drag.active) {
+    if (Math.hypot(e.clientX-drag.x, e.clientY-drag.y) <= 6) return;
+    const node = nodes[drag.nodeId];
+    const position = node && !node.result ? new Chess(node.fen) : null;
+    const piece = position?.get(drag.from);
+    if (!piece || piece.color !== position.turn()) { nodeDrag = null; return; }
+    drag.active = true;
+    drag.targets = position.moves({square:drag.from, verbose:true}).map(m => m.to);
+    // Select the piece so legal targets show during the drag; update
+    // classes in place so the pointer gesture's elements survive.
+    nodeSelection = {nodeId:drag.nodeId, square:drag.from, targets:drag.targets};
+    const boardEl = drag.squareEl.closest(".node-board");
+    boardEl?.querySelectorAll(".node-square").forEach(sq => {
+      const address = sq.dataset.square;
+      sq.classList.toggle("selected", address === drag.from);
+      const legal = drag.targets.includes(address);
+      sq.classList.toggle("legal-capture", legal && !!position.get(address));
+      sq.classList.toggle("legal-target", legal && !position.get(address));
+    });
+    drag.squareEl.classList.add("drag-source");
+    const glyph = drag.squareEl.querySelector(".mini-piece");
+    if (glyph) {
+      drag.ghost = glyph.cloneNode(true);
+      drag.ghost.classList.add("node-drag-ghost");
+      drag.ghost.setAttribute("aria-hidden","true");
+      const rect = drag.squareEl.getBoundingClientRect();
+      drag.ghost.style.fontSize = Math.max(14, rect.width*0.92) + "px";
+      document.body.appendChild(drag.ghost);
+    }
   }
-});
+  e.preventDefault();
+  if (drag.ghost) {
+    drag.ghost.style.left = e.clientX + "px";
+    drag.ghost.style.top = e.clientY + "px";
+  }
+  const overEl = document.elementFromPoint?.(e.clientX, e.clientY)
+    ?.closest?.(".node-square");
+  const legalOver = overEl && overEl.closest(".node-board")?.dataset.nodeId === drag.nodeId
+    && drag.targets?.includes(overEl.dataset.square) ? overEl : null;
+  if (drag.overEl !== legalOver) {
+    drag.overEl?.classList.remove("drag-over");
+    drag.overEl = legalOver;
+    drag.overEl?.classList.add("drag-over");
+  }
+},{passive:false});
 document.addEventListener("pointerup",e => {
   if (!nodeDrag) return;
   const drag = nodeDrag;
   nodeDrag = null;
-  drag.squareEl.classList.remove("drag-source");
+  endNodeDragVisual(drag);
   if (!drag.active) return; // plain click: the click handler selects/moves
   suppressNodeClick = true;
   const node = nodes[drag.nodeId];
   const targetEl = document.elementFromPoint?.(e.clientX, e.clientY)
     ?.closest?.(".node-square");
   const boardEl = targetEl?.closest?.(".node-board");
-  if (!node || !targetEl || boardEl?.dataset.nodeId !== drag.nodeId) return;
+  if (!node || !targetEl || boardEl?.dataset.nodeId !== drag.nodeId) {
+    nodeSelection = null; renderTree(); return;
+  }
   const to = targetEl.dataset.square;
-  if (to === drag.from) return;
+  if (to === drag.from) { nodeSelection = null; renderTree(); return; }
   // Route through the same selection pipeline as click-to-move.
   if (node.id !== currentId) gotoNode(node.id, {center:false});
   if (node.result || chess.game_over() || isComputerTurn()) return;
@@ -2682,8 +2738,11 @@ document.addEventListener("pointerup",e => {
   attemptMove(drag.from, to);
 });
 document.addEventListener("pointercancel",() => {
-  nodeDrag?.squareEl.classList.remove("drag-source");
+  if (!nodeDrag) return;
+  const wasActive = nodeDrag.active;
+  endNodeDragVisual(nodeDrag);
   nodeDrag = null;
+  if (wasActive) { nodeSelection = null; renderTree(); }
 });
 
 $("treeViewBtn").addEventListener("click",() => setViewMode("tree"));
