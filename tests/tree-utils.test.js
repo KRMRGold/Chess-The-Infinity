@@ -4,6 +4,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
   findExistingMoveChild,
+  isForkNode,
+  selectGoalNodes,
+  validPinnedId,
   normalizePlyRelationships,
   parseFenPosition,
   safeNextId,
@@ -102,4 +105,53 @@ test("parseFenPosition returns chess.js-shaped board data", () => {
   assert.equal(parseFenPosition("8/8/8/8/8/8/8 w - - 0 1"), null);
   assert.equal(parseFenPosition("9/8/8/8/8/8/8/8 w - - 0 1"), null);
   assert.equal(parseFenPosition(null), null);
+});
+
+function goalTree() {
+  const nodes = {
+    n1: node("n1", null, null, { children: ["n2", "n3"] }),
+    n2: node("n2", "n1", { from: "e2", to: "e4" }, { children: ["n4"], flagged: true }),
+    n3: node("n3", "n1", { from: "d2", to: "d4" }),
+    n4: node("n4", "n2", { from: "e7", to: "e5" }, { children: ["n5"] }),
+    n5: node("n5", "n4", null, { result: { type: "draw" } }),
+  };
+  return nodes;
+}
+
+test("isForkNode counts move children only, not result records", () => {
+  const nodes = goalTree();
+  assert.equal(isForkNode(nodes, nodes.n1), true, "e4 and d4 fork at root");
+  assert.equal(isForkNode(nodes, nodes.n2), false, "single continuation");
+  assert.equal(isForkNode(nodes, nodes.n4), false, "only a result child");
+  assert.equal(isForkNode(nodes, null), false);
+  assert.equal(isForkNode(null, nodes.n1), false);
+});
+
+test("selectGoalNodes dedupes fork/flagged/pinned in tree order", () => {
+  const nodes = goalTree();
+  const entries = selectGoalNodes(nodes, "n1", "n2");
+  assert.deepEqual(entries.map(e => e.node.id), ["n1", "n2"]);
+  assert.deepEqual(
+    entries.map(e => [e.fork, e.flagged, e.pinned]),
+    [[true, false, false], [false, true, true]],
+    "flagged+pinned node appears once with both properties");
+  // Pinned leaf is included even when neither fork nor flagged.
+  assert.deepEqual(selectGoalNodes(nodes, "n1", "n3").map(e => e.node.id),
+    ["n1", "n2", "n3"]);
+  // No pin, no flags, no forks: empty.
+  const plain = { n1: node("n1", null, null, { children: ["n2"] }),
+                  n2: node("n2", "n1", { from: "e2", to: "e4" }) };
+  assert.deepEqual(selectGoalNodes(plain, "n1", null), []);
+  assert.deepEqual(selectGoalNodes(nodes, "missing", null), []);
+  assert.deepEqual(selectGoalNodes(null, "n1", null), []);
+});
+
+test("validPinnedId keeps only ids naming an existing node", () => {
+  const nodes = goalTree();
+  assert.equal(validPinnedId(nodes, "n3"), "n3");
+  assert.equal(validPinnedId(nodes, "n99"), null, "stale id dropped");
+  assert.equal(validPinnedId(nodes, undefined), null, "old saves have no pin");
+  assert.equal(validPinnedId(nodes, null), null);
+  assert.equal(validPinnedId(nodes, 3), null);
+  assert.equal(validPinnedId(null, "n1"), null);
 });

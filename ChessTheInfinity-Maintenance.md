@@ -3,7 +3,7 @@
 
 - **Document version:** 1.7.0
 - **Current accepted local application:** 1.34.3
-- **Current candidate application:** 1.35.3 in `index.html` (position-label fix; not yet accepted or deployed)
+- **Current candidate application:** 1.36.0 in `index.html` (Goal View + pinned position; not yet accepted or deployed)
 - **Prior baseline:** 1.32.0, recoverable from commit `a4929e6`.
 - **Current implementation filename:** `index.html`
 - **Current source:** [index.html](./index.html)
@@ -415,7 +415,7 @@ When the user declares the app complete to the desired scope:
 
 - **Maintenance document:** v1.7.0 (stored at the stable path `ChessTheInfinity-Maintenance.md`; older revisions remain in Git history, not as separate files).
 - **Current accepted local application:** v1.34.3. The user reviewed the changes and reported they look good.
-- **Current candidate application:** v1.35.3 in [index.html](./index.html): board position label now matches the tree numbering (root is Position 1). v1.35.2 was merged, deployed to GitHub Pages, and passed real-browser acceptance; the kieramoon.com copy is intentionally older and unsynced.
+- **Current candidate application:** v1.36.0 in [index.html](./index.html): Goal View (fork/flagged/pinned positions, deduplicated, fork = at least two move children; result records do not count) and a pinned "home" position that survives navigation and persists in autosave/JSON (optional `pinnedId` in format v1; stale ids dropped on import). v1.35.3 (position-label fix) was merged; v1.35.2 was merged, deployed to GitHub Pages, and passed real-browser acceptance; the kieramoon.com copy is intentionally older and unsynced.
 - **Historical user confirmation:** the user tested node flagging in v1.32.0 and reported that it worked pretty well.
 - **Implemented flag controls:** Flag/Unflag Position, Previous Flag, Next Flag, and a direct-jump flag list. Navigation follows tree traversal order across all branches and wraps at either end.
 - **Implemented visual treatment:** flag icon and distinct gold highlight for flagged nodes in Tree View and Card View.
@@ -424,11 +424,11 @@ When the user declares the app complete to the desired scope:
 - **Testing status:** v1.34.3 passed local Chrome checks described in section 3. For v1.35.2, `npm test` passed 8 Node tests and syntax checks passed for the local JavaScript files in this session; a jsdom DOM harness passed duplicate-move reuse, branching, keyboard play, and autosave checks; real-browser acceptance for v1.35.2 subsequently passed on the GitHub Pages deployment.
 - **Save model:** `ChessTheInfinity` JSON format v1. The optional `flagged` node property preserves backward compatibility with older saves.
 - **Import and export:** v1.33.0 adds PGN import, including nested variations and optional metadata that round-trips through JSON.
-- **Next feature:** a goal-focused view showing branch-start nodes and flagged nodes, without duplicate entries for nodes matching both categories.
+- **Next feature:** playable chessboard nodes (Goal View shipped in the v1.36.0 candidate).
 - **Deferred idea:** White/Black node-tree filtering remains a possible future feature; its exact meaning must be clarified before implementation.
 - **Offline availability:** local folder use and cached hosted use passed Chrome checks. Physical mobile browser behavior remains unverified.
 - **Deployment:** GitHub Pages deployment run #11 succeeded on November 3, 2026, for commit `1196beea82b4200086de3c8038e0ab5606a43c57`. The Actions history shows automatic deployment runs following updates to `main`. v1.35.2 was merged and deployed to GitHub Pages (krmrgold.github.io/Chess-The-Infinity).
-- **Current feature queue:** Playable chessboard nodes (priority not yet assigned), Goal View, target-position progression, optional computer-vs-computer spectator play, and possible multiplayer.
+- **Current feature queue:** Playable chessboard nodes (priority not yet assigned), target-position progression, optional computer-vs-computer spectator play, and possible multiplayer. Goal View and pinned position are in the v1.36.0 candidate.
 
 - **Earlier design proposal:** branch-centered Card View with the current branch in a central left/right row and independently horizontally scrollable alternate-branch rows above and below. See “Earlier Card View proposal: alternate rows above and below” and its acceptance checks. Candidate v1.34.0 implements the current line at the top with alternates below.
 - **Application source:** `index.html`, `tree-utils.js`, `pgn-import.js`, `offline.js`, and the bundled scripts in `vendor/`. Regression tests are in `tests/`; CI is `.github/workflows/test.yml`.
