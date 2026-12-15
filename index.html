@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.40.1</title>
+<title>Chess the Infinity v1.40.2</title>
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
 <script src="vendor/pgn-parser.js"></script>
@@ -3090,8 +3090,9 @@ $("importPgnFile").addEventListener("change", async event => {
         await appAlert("Game " + (index + 1) + ": " + error.message,"Couldn’t import game");
         continue;
       }
-      const summary = Object.keys(imported.nodes).length + " positions, " +
-        imported.mainLineLength + " main-line moves, " + imported.variations + " variations.";
+      const count = (n, word) => n + " " + word + (n === 1 ? "" : "s");
+      const summary = count(Object.keys(imported.nodes).length, "position") + ", " +
+        count(imported.mainLineLength, "main-line move") + ", " + count(imported.variations, "variation") + ".";
       const message = summary + "\n\nReplace the current tree with this game?" +
         "\nComments and numeric annotations are kept where supported. Clock and drawing annotations may be omitted.";
       if (!await appConfirm(message,"Import PGN")) return;
