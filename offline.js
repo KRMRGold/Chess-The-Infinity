@@ -1,11 +1,11 @@
 "use strict";
 
 const cachePrefix = "chess-infinity-" + self.registration.scope + "-";
-const cacheName = cachePrefix + "v1.53.0";
-const appUrl = new URL("index.html",
-  "favicon.svg", self.registration.scope).href;
+const cacheName = cachePrefix + "v1.53.1";
+const appUrl = new URL("index.html", self.registration.scope).href;
 const offlineFiles = [
   "index.html",
+  "favicon.svg",
   "tree-utils.js",
   "pgn-import.js",
   "vendor/chess.js",

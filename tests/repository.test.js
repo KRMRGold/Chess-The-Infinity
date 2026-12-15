@@ -21,6 +21,8 @@ test("runtime files, offline cache, and candidate version stay in sync", () => {
   assert.match(index, /<script src="tree-utils\.js"><\/script>/);
   assert.match(offline, new RegExp(`"v${titleVersion.replaceAll(".", "\\.")}"`));
   assert.match(offline, /"tree-utils\.js"/, "offline cache includes tree-utils.js");
+  assert.match(offline, /const appUrl = new URL\("index\.html", self\.registration\.scope\)\.href;/, "appUrl is a well-formed two-argument URL");
+  assert.match(offline, /"favicon\.svg"/, "offline cache includes favicon.svg");
   assert.match(offline, /skipWaiting/, "new worker activates without waiting for tabs to close");
   assert.match(index, /controllerchange/, "page reloads once when a new worker takes over");
   assert.match(index, /vp\.clientWidth\/2-nodeX\*targetScale/, "focus buttons center the node itself");
