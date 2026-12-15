@@ -1,0 +1,59 @@
+name: RepoGuard 0.8.0 one-time retest
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/repoguard-retest.yml'
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 742a1d37681bc35cb5e89533e6e6fad9bb8b0dc0
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check optional scanner availability
+        id: tools
+        shell: bash
+        run: |
+          for tool in gitleaks exiftool; do
+            if command -v "$tool" >/dev/null; then
+              echo "$tool=true" >> "$GITHUB_OUTPUT"
+              echo "$tool available"
+            else
+              echo "$tool=false" >> "$GITHUB_OUTPUT"
+              echo "$tool not installed; optional check not enabled"
+            fi
+          done
+      - name: RepoGuard
+        id: repoguard
+        uses: KRMRGold/RepoGuard@7b8c15481046aaa4457b34d2a750c79547861c50
+        with:
+          history: 'true'
+          categories: all
+          gitleaks: ${{ steps.tools.outputs.gitleaks }}
+          exiftool: ${{ steps.tools.outputs.exiftool }}
+          summary: 'true'
+          upload-report: 'false'
+          fail-on: never
+      - name: Print aggregate summary only
+        shell: bash
+        env:
+          REPORT: ${{ steps.repoguard.outputs.report-path }}
+        run: |
+          python3 -I - <<'PY'
+          import json, os
+          from collections import Counter
+          with open(os.environ["REPORT"], encoding="utf-8") as file:
+              report = json.load(file)
+          allowed = {"possible-email", "local-home-path", "possible-secret", "private-key-marker", "gitleaks-secret"}
+          counts = Counter(f["category"] if f["category"] in allowed else "embedded metadata" if f["category"].startswith("embedded-") else "other" for f in report["findings"])
+          reasons = {"binary file": "Binary file", "invalid UTF-8 or unsupported text encoding": "Unsupported text encoding", "Binary or invalid UTF-8": "Binary or unsupported encoding", "file exceeds the 2000000-byte limit": "Size limit", "historical blob exceeds the 2000000-byte limit": "Size limit", "embedded metadata inspection incomplete": "Metadata inspection incomplete", "Git LFS pointer; referenced file was not inspected": "LFS unavailable"}
+          print(json.dumps({"action": report["action"], "finding_categories": dict(counts),
+              "skip_reasons": dict(Counter(reasons.get(f.get("reason"), "Other scan limitation") for f in report["skipped"])),
+              "surfaces": {name: {k: info[k] for k in ("status", "checked", "findings", "skipped")} for name, info in report["surfaces"].items()}}, indent=2))
+          PY
