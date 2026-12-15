@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.52.4</title>
+<title>Chess the Infinity v1.52.5</title>
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
@@ -50,7 +50,8 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
   align-items:center; gap:8px; border-bottom:1px solid var(--line);
   background:#171922;
 }
-.brand { font-weight:800; letter-spacing:.3px; font-size:16px; }
+.brand { font-weight:800; letter-spacing:.3px; font-size:16px; display:flex; align-items:center; gap:8px; }
+.brand-icon { width:26px; height:26px; border-radius:7px; display:block; }
 .brand span { color:var(--accent); }
 .panel-subtitle { color:var(--muted); font-size:12px; }
 .top-spacer,.header-spacer { flex:1; }
@@ -778,7 +779,7 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; }
 </head>
 <body>
 <header class="topbar">
-  <div class="brand">♟ Chess <span>the Infinity</span></div>
+  <div class="brand"><img class="brand-icon" src="./favicon.svg" alt="">Chess <span>the Infinity</span></div>
   <div class="top-spacer"></div>
   <div class="status-pill" id="saveStatus">Ready</div>
   <div class="top-actions">
