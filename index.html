@@ -2485,6 +2485,11 @@ function renderTree() {
         gotoNode(n.id);
       }
     });
+    el.addEventListener("dblclick",e => {
+      e.preventDefault();
+      e.stopPropagation();
+      gotoAndFocus(n.id);
+    });
     el.addEventListener("keydown",e => {
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
