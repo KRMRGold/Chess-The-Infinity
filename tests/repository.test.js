@@ -47,6 +47,14 @@ test("runtime files, offline cache, and candidate version stay in sync", () => {
   assert.match(index, /id="enginePauseBtn"/);
   assert.match(index, /computerControlsTurn\(computerColor,enginePaused,chess\.turn\(\)\)/);
   assert.match(index, /MIN_BOTH_SIDES_MOVE_MS = 1500/);
+  // PGN export + paste import + Delete Future undo.
+  assert.match(index, /id="exportPgnBtn"/);
+  assert.match(index, /buildPgnExport\(nodes,rootId,pgnMetadata\)/);
+  assert.match(index, /kind:"pgn-import"/);
+  assert.match(index, /async function importPgnText\(text\)/);
+  assert.match(index, /id="undoToast"/);
+  assert.match(index, /function clearDeleteUndo\(\)/);
+  assert.doesNotMatch(index, /This cannot be undone/);
 });
 
 test("inline application script and local JavaScript files parse", () => {
