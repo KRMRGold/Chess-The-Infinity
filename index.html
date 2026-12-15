@@ -1468,8 +1468,12 @@ function renderBoardAnnotations() {
   for (const arrow of boardAnnotations.values()) {
     addBoardArrow(layer,arrow,"annotation-arrow",order++);
   }
+  premoveQueue.forEach((move,index) =>
+    addBoardArrow(layer,move,"premove-arrow",index+1,flipped));
   if (arrowDraft?.to && arrowDraft.to !== arrowDraft.from) {
-    addBoardArrow(layer,arrowDraft,"annotation-arrow draft");
+    addBoardArrow(layer,arrowDraft,
+      arrowDraft.premove ? "premove-arrow draft" : "annotation-arrow draft",
+      undefined,flipped);
   }
 }
 
@@ -1543,7 +1547,9 @@ annotationBoard.addEventListener("pointerdown",event => {
   const from = squareAtPointer(event);
   if (!from) return;
   event.preventDefault();
-  arrowDraft = {pointerId:event.pointerId,from,to:from};
+  // Plain right-drag queues a premove (same queue bar as node boards);
+  // Shift+right-drag still draws an annotation arrow.
+  arrowDraft = {pointerId:event.pointerId,from,to:from,premove:!event.shiftKey};
   annotationBoard.setPointerCapture(event.pointerId);
 });
 window.addEventListener("pointermove",event => {
@@ -1557,11 +1563,13 @@ window.addEventListener("pointerup",event => {
   if (arrowDraft?.pointerId !== event.pointerId || event.button !== 2) return;
   const from = arrowDraft.from;
   const to = squareAtPointer(event);
-  if (to && to !== from) {
+  if (to && to !== from && arrowDraft.premove) {
+    queuePremove(currentNode(),from,to);
+  } else if (to && to !== from) {
     const key = from + to;
     if (boardAnnotations.has(key)) boardAnnotations.delete(key);
     else boardAnnotations.set(key,{from,to});
-  } else if (to === from) {
+  } else if (to === from && !arrowDraft.premove) {
     if (highlightedSquares.has(from)) highlightedSquares.delete(from);
     else highlightedSquares.add(from);
   }
@@ -2598,6 +2606,7 @@ function renderQueueBar() {
     bar.appendChild(chip);
   });
   $("premoveBar").replaceChildren(...bar.childNodes);
+  if ($("boardAnnotations")) renderBoardAnnotations();
 }
 
 function renderGoalView() {
