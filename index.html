@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.52.2</title>
+<title>Chess the Infinity v1.52.3</title>
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
 <script src="vendor/pgn-parser.js"></script>
@@ -2305,6 +2305,14 @@ function clearPremoveQueue() {
 }
 async function queuePremove(node, from, to) {
   if (from === to) return;
+  // Same right-drag again deletes that arrow instead of duplicating it.
+  const existing = premoveQueue.findIndex(move => move.from === from && move.to === to);
+  if (existing >= 0) {
+    premoveQueue.splice(existing,1);
+    if (!premoveQueue.length) premoveUserColor = null;
+    renderQueueBar();
+    return;
+  }
   let promotion = null;
   const piece = new Chess(node.fen).get(from);
   const lastRank = to[1] === "8" || to[1] === "1";
