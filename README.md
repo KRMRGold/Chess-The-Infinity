@@ -4,7 +4,7 @@ Explore chess as a branching tree rather than a single game record. Return to ea
 
 **Status:** Browser application; current candidate and verification notes are linked below.
 
-**Core mechanics:** Branching game history, tree and card views, computer opponents, move annotations, PGN import and JSON export.
+**Core mechanics:** Branching game history with playable tree nodes, known-opening trees, a premove queue, computer opponents, move annotations, and PGN/JSON import and export.
 
 **Development:** Browser JavaScript, HTML, CSS, and bundled chess libraries.
 
@@ -27,12 +27,12 @@ download and:
 
 Open `index.html` in a browser with the rest of the project folder in place. The chess rules, computer opponent, and PGN parser are bundled locally. On an HTTPS host, load the app once online so the browser can cache it for offline visits. If the browser clears site data, open the hosted app online again to rebuild the cache.
 
-- On narrow screens, the board sits above Tree View or Card View. Tap a piece to highlight it and see legal moves. A dot marks an empty destination, and a ring marks an occupied capture square.
+- On narrow screens, the board sits above the tree. Tap a piece to highlight it and see legal moves. A dot marks an empty destination, and a ring marks an occupied capture square.
 - Choose **Computer plays White** or **Computer plays Black** to assign the computer a color, or **Computer plays Both Sides** to watch the computer play itself from the current position, growing the tree as it goes. A short thinking pause precedes each move, and the board highlights the two squares the computer used. Use **Manual play** to control both sides. **Suggest Move** draws a mint arrow to the recommended square. **Pause Computer** stops the computer without a late move landing; jumping to another position also pauses it so you can explore that line. Use **Resume Computer** when you’re ready — or, while Both Sides play is paused, just play a move yourself to take over manually.
-- In **Card View**, the current line appears first, with alternate lines labeled by their fork below. Scroll each row independently or select a card to jump to that position.
-- Click or drag a piece to a legal destination. Click the selected piece again, an invalid square, or outside the board to cancel selection. Tree View follows each completed move at its current zoom; Card View retains its existing active-card tracking.
+- Every tree node is a playable board. Right-drag on the main board or any node to queue premoves (Shift+right-drag draws an annotation arrow instead; repeating a drag deletes that arrow), use ◀ Branch / Branch ▶ to jump between branch points, and ▶ Replay to watch a line play out. The **Openings** button loads a known variation as a branching tree.
+- Click or drag a piece to a legal destination. Click the selected piece again, an invalid square, or outside the board to cancel selection. The tree follows each completed move at its current zoom.
 - Keyboard: Tab to the board, use the arrow keys to move between squares, and press Enter or Space to select a piece or destination. Escape clears the selection.
-- Right-click a square to toggle its highlight; right-click and drag between squares to sketch an arrow. Arrows are numbered in drawing order. Draw the same arrow again to remove it and renumber the others. Left-click the board to clear the drawn annotations.
+- Shift+right-click a square to toggle its highlight; Shift+right-drag between squares to sketch an annotation arrow. Draw the same arrow again to remove it. Left-click the board to clear the drawn annotations.
 - Select **Import PGN** to load a local game with its variations. Choose a game if the file contains more than one. Use **Export JSON** to save the resulting tree with its annotations and game headers.
 
 ## Current files
