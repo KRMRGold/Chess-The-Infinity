@@ -6,9 +6,9 @@
 > **Primary success criterion:** Recreate substantially the same game experience and behavior, not merely a chessboard with a few branching controls. Do not require access to any existing source code or ask for the original project as a prerequisite.
 
 - **Milestone version:** Master 3.0, superseding Master 2.0 (which froze v1.43.1).
-- **Frozen application version described:** v1.52.5.
+- **Frozen application version described:** v1.53.1.
 - **Milestone date:** 2026-12-15.
-- Where this document and a running copy of v1.52.5 disagree, the running app's behavior wins and this document should be corrected.
+- Where this document and a running copy of v1.53.1 disagree, the running app's behavior wins and this document should be corrected.
 
 ---
 
@@ -67,11 +67,11 @@ The intended feeling is a practical chess exploration workspace. The board is wh
 
 - Deliver a complete browser application.
 - Preferred implementation: a static app with no build process, package installation, server, or account for ordinary local use. The reference layout is:
-  - `index.html` — the application (markup, CSS, and main script; its `<title>` carries the app version, e.g. "Chess the Infinity v1.52.5").
+  - `index.html` — the application (markup, CSS, and main script; its `<title>` carries the app version, e.g. "Chess the Infinity v1.53.1").
   - `tree-utils.js` — pure, DOM-free tree helpers shared by the app and the tests: move identity/replay matching, safe ID-counter repair, ply normalization, FEN piece-placement parsing, target path/stepping, and which side the computer controls.
   - `pgn-import.js` — PGN reading (games, variations, comments, NAGs) and PGN export building.
   - `offline.js` — the offline service worker (below).
-  - `favicon.svg` — pawn+infinity tab icon, also used as the header mark beside the title and cached by the service worker.
+  - `favicon.svg` — pawn+infinity mark; the SVG is also inlined as a data URI in `index.html` for the tab icon and header mark so reloads/service-worker cache states cannot drop it, and the file is in the offline cache list.
   - `vendor/` — bundled third-party libraries with license notices: chess.js 0.10.3 (rules), PGN Parser 1.4.19, and Lozza 11.0 (engine). Equivalent libraries are acceptable; bundling locally is preferred so the app works offline and from a `file:` URL.
 - Use a compatible chess rules library for legal move generation, FEN loading, move application, promotion, and terminal-state detection.
 - Use a real browser-compatible chess engine for computer play. The reference engine (Lozza) runs in a Web Worker created from a Blob, so it also starts when the page is opened from a local file. Do not write a chess engine from scratch.
@@ -100,7 +100,7 @@ The intended feeling is a practical chess exploration workspace. The board is wh
 - Pan, zoom, and Fit are transform-only and must stay smooth at any tree size.
 - Rendering is a full re-render of the visible view on each move/navigation; every tree node contains a 64-cell mini-board, so DOM size grows linearly with node count. Measured in a jsdom harness with synthetic branching trees: a full Tree re-render took roughly 0.23s / 0.51s / 1.0s at 100 / 300 / 600 nodes (about 10,470 / 30,846 / 61,390 DOM elements, ~1.7ms per node in the harness). Real browsers build DOM faster but must lay out and paint tens of thousands of cells, so expect visible jank somewhere in the few-hundred-node range.
 - Mitigate cheaply: cache FEN-derived position data (piece placement, side to move, check/mate/draw status) in a bounded cache (reference cap: 2,000 entries, least-recently-used eviction) instead of constructing a rules object per node per render. Cache only FEN-derived data, never themed or oriented DOM, so theme/flip changes cannot make an entry stale.
-- Viewport virtualization (rendering mini-boards only for visible/nearby nodes) is the next planned work if large trees get sluggish. It is **not required** by this specification.
+- Viewport virtualization shipped in v1.53.0: in trees over 150 nodes, node boards build only near the viewport (IntersectionObserver, 500px margin) with same-size checker placeholders elsewhere; small trees render fully. Verified on a synthetic 511-node tree (2 boards + 509 placeholders initially, DOM ~3.6k vs ~52k).
 
 ### General implementation quality
 
@@ -796,7 +796,7 @@ These tests define required behavior. They are not claims that a particular impl
 - [ ] Theme settings visibly affect appearance, preview/apply/reset correctly, persist separately, and never alter game history.
 - [ ] Orientation banner chips and below-board turn pill match in style/color (WHITE/BLACK TO MOVE) with no overlap and no layout shift; ◀ ▶ sit beside Flip Board; engine status never shifts Pause/Resume.
 - [ ] Small screens: single scrollable toolbar row, board/tree sizing, three-per-row top actions, landscape two-column layout, ≥40px touch targets, nothing unreachable.
-- [ ] Large-tree behavior is understood: pan/zoom/Fit stay smooth; full re-render cost at 100/300/600 nodes is in the documented range; no virtualization is claimed.
+- [ ] Large-tree behavior: pan/zoom/Fit stay smooth; trees over 150 nodes virtualize node boards near the viewport with placeholders elsewhere; Fit builds visible boards.
 - [ ] The final report clearly separates static checks, automated tests, actual browser/runtime tests, and untested items (especially drag/touch feel and real-device layout).
 
 ---
@@ -829,7 +829,7 @@ These concepts may be interesting future additions, but they are **not required 
 - Online multiplayer.
 - White/Black filtering of tree nodes.
 - A pinned/home position separate from the target (deliberately removed; the target supersedes it).
-- Viewport virtualization for very large trees (the documented future performance fix; see section 3).
+- Further large-tree optimization only if virtualized rendering still feels sluggish in real use.
 - Goal-driven exploration toward a desired board position or chess objective beyond target stepping and navigation defined here.
 - Card View / Goal View re-creation (removed 2026-12-15; only if the user asks again).
 
@@ -841,7 +841,7 @@ Do not build these features preemptively at the expense of the required game. Th
 
 The reconstruction is complete when:
 
-1. The app runs as a usable browser game, not a mock-up, at the behavior level of v1.52.5.
+1. The app runs as a usable browser game, not a mock-up, at the behavior level of v1.53.1.
 2. Standard chess play (click, drag, keyboard, node boards) and every required history/navigation feature work.
 3. The Tree Map (only view), premove queue, Replay/branch navigation, Openings, flags, target, main line/Promote, and Undo/Redo behave as specified.
 4. Branches, flags, target, results, and imported lines are preserved correctly; replaying a move never duplicates a branch.

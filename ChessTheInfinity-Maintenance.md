@@ -200,7 +200,7 @@ Difficulty is a planning estimate relative to the app. Scale: 1 easy, 2 manageab
 
 | Feature | Estimated difficulty | Main work and risks |
 |---|---:|---|
-| Viewport virtualization | 3–4/5 | Next planned work. Large trees still render every node board: full re-render measured ~0.23s / 0.51s / 1.0s at 100 / 300 / 600 nodes (~1.7ms/node, jsdom). Render mini-boards only for visible/nearby nodes while keeping pan/zoom/Fit transform-only and node play/drag/premove behavior identical. |
+| Viewport virtualization | 3–4/5 | Shipped v1.53.0 (>150 nodes, IntersectionObserver + placeholders). Before it, large trees rendered every node board: full re-render measured ~0.23s / 0.51s / 1.0s at 100 / 300 / 600 nodes (~1.7ms/node, jsdom). Render mini-boards only for visible/nearby nodes while keeping pan/zoom/Fit transform-only and node play/drag/premove behavior identical. |
 
 Shipped since the earlier queue was written: playable node boards, target progression, computer-vs-computer, PGN export dialog + modes, general Undo/Redo, Promote to Main Line, premove queue, Replay, branch-point navigation, Openings picker, consistent status badges, favicon/header mark. Card View and Goal View shipped, were experimented with, and were removed 2026-12-15 (historical only; do not re-add without the user asking). White/Black node filtering and online multiplayer were dropped by the user 2026-12-15.
 
@@ -214,7 +214,7 @@ These are qualitative comparisons based on the described designs, not a full sou
 
 ## 8. Proposed Work Order
 
-1. **Viewport virtualization** for large trees (above), when the user wants it or sluggishness is reported.
+1. Further large-tree optimization only if virtualized rendering still feels sluggish in real use.
 2. Otherwise the queue is empty; new work starts from user direction. "Finished" means finished to the scope the user chooses.
 
 ## 9. Acceptance Tests for Future Changes
@@ -313,15 +313,15 @@ Additional feature-specific acceptance tests:
 
 ## 10. Master Document Milestones
 
-- Master 2.0 froze v1.43.1 (2026-12-15). **Master 3.0** in `ChessTheInfinity-Milestone.md` supersedes it, freezing **v1.52.5**: Tree-only app with premove queue, Openings, Replay/branch navigation, status badges, export modes, and favicon/header mark. Card/Goal appear there only as removed/historical.
+- Master 2.0 froze v1.43.1 (2026-12-15). **Master 3.0** in `ChessTheInfinity-Milestone.md` supersedes it, freezing **v1.53.1**: Tree-only app with premove queue, Openings, Replay/branch navigation, status badges, export modes, and favicon/header mark. Card/Goal appear there only as removed/historical.
 - Optional next step carried over: test the master document in a fresh LLM session and compare the recreation.
 
 ## Current Status
 
-- **Latest change:** v1.52.5 candidate: header brand uses favicon mark. Previously v1.52.4 candidate: pawn+infinity favicon (favicon.svg). Previously v1.52.3 candidate: repeating a premove right-drag deletes that arrow/queue entry. Previously v1.52.2 candidate: centered node move label, MAIN LINE badge top-right.
-- **Application:** v1.52.5 live on GitHub Pages (krmrgold.github.io/Chess-The-Infinity). Tree is the only view; Card View and Goal View removed 2026-12-15.
+- **Latest change:** v1.53.1: service-worker malformed-URL fix (appUrl) + favicon in offline list, regression test. Previously v1.53.0: viewport virtualization + inlined favicon data URI. Previously v1.52.5: header brand uses favicon mark. Previously v1.52.4 candidate: pawn+infinity favicon (favicon.svg). Previously v1.52.3 candidate: repeating a premove right-drag deletes that arrow/queue entry. Previously v1.52.2 candidate: centered node move label, MAIN LINE badge top-right.
+- **Application:** v1.53.1 live on GitHub Pages (krmrgold.github.io/Chess-The-Infinity). Tree is the only view; Card View and Goal View removed 2026-12-15.
 - **Tests:** `npm test` 21/21; CI runs the suite on push/PR (`.github/workflows/test.yml`, added by the user — the Muse GitHub App lacks Workflows permission).
-- **Performance:** full re-render ~0.23s / 0.51s / 1.0s at 100 / 300 / 600 nodes; pan/zoom/Fit transform-only. Viewport virtualization is the next planned work if large trees get sluggish.
+- **Performance:** full re-render ~0.23s / 0.51s / 1.0s at 100 / 300 / 600 nodes; pan/zoom/Fit transform-only. Viewport virtualization shipped v1.53.0 for trees over 150 nodes.
 - **Deployment:** GitHub Pages serves the current build. The kieramoon.com copy is intentionally older (v1.34.5) and unsynced; do not sync it unasked. README embeds a demo MP4 of the actual app.
 - **Save model:** `ChessTheInfinity` JSON format v1; optional `flagged`/`targetId` fields; legacy `pinnedId` ignored. JSON import/export kept alongside PGN.
 - **Current feature queue:** viewport virtualization (when wanted). White/Black filtering and multiplayer dropped by the user 2026-12-15.
