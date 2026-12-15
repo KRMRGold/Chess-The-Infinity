@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.53.2</title>
+<title>Chess the Infinity v1.53.3</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20rx%3D%2222%22%20fill%3D%22%23262a3a%22%2F%3E%3Cpath%20d%3D%22M18%2052c0-12%2014-16%2021-6l22%2013c7%2010%2021%206%2021-7s-14-16-21-6L39%2059c-7%2010-21%206-21-7z%22%20fill%3D%22none%22%20stroke%3D%22%23a594ff%22%20stroke-width%3D%227%22%2F%3E%3Cg%20fill%3D%22%2310121a%22%20stroke%3D%22%23a594ff%22%20stroke-width%3D%222%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2221%22%20r%3D%229.5%22%2F%3E%3Cpath%20d%3D%22M40%2033.5Q50%2030%2060%2033.5L61.5%2039Q50%2035.5%2038.5%2039Z%22%2F%3E%3Cpath%20d%3D%22M42%2039Q43.5%2052%2038%2062L62%2062Q56.5%2052%2058%2039Q50%2036.5%2042%2039Z%22%2F%3E%3Cpath%20d%3D%22M35%2062L65%2062L67%2069Q50%2072.5%2033%2069Z%22%2F%3E%3Cpath%20d%3D%22M31%2071.5Q50%2075%2069%2071.5L70.5%2079Q50%2083%2029.5%2079Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
@@ -411,8 +411,8 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 .mini-square.dark { background:var(--dark-square); }
 .mini-square.move-from { background-image:linear-gradient(#e9b94966,#e9b94966); }
 .mini-square.move-to { background-image:linear-gradient(#e9b949ae,#e9b949ae); }
-.mini-piece.white { color:#fff; -webkit-text-fill-color:#fff; -webkit-text-stroke:.5px #18202d; text-shadow:none; }
-.mini-piece.black { color:#171922; -webkit-text-fill-color:#171922; -webkit-text-stroke:.5px #000; text-shadow:none; }
+.mini-piece.white { color:#fff; text-shadow:0 1px 2px #0009; }
+.mini-piece.black { color:#171922; text-shadow:0 1px 1px #fff8; }
 .node-card-foot { display:flex; justify-content:space-between; gap:5px; color:var(--muted); font-size:10px; }
 .card-empty { padding:30px; color:var(--muted); text-align:center; }
 .tree-canvas {
