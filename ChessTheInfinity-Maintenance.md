@@ -3,7 +3,7 @@
 
 - **Document version:** 1.7.0
 - **Current accepted local application:** 1.34.3
-- **Current candidate application:** 1.36.0 in `index.html` (Goal View + pinned position; not yet accepted or deployed)
+- **Current candidate application:** 1.37.0 in `index.html` (playable chessboard nodes in Tree View; not yet accepted or deployed)
 - **Prior baseline:** 1.32.0, recoverable from commit `a4929e6`.
 - **Current implementation filename:** `index.html`
 - **Current source:** [index.html](./index.html)
@@ -241,7 +241,7 @@ For every feature:
 
 Additional feature-specific acceptance tests:
 
-### Playable chessboard nodes in Tree View (proposed)
+### Playable chessboard nodes in Tree View (implemented candidate v1.37.0)
 
 **Goal:** Make the tree itself a playable chess canvas. Use the Muse demonstration as the visual reference, with recognizable graphical chess pieces rather than letter tokens. Direct board interaction should allow playing from an earlier position without a separate branching action; Chesstrie and Chesstree.net are later references for this interaction.
 
@@ -260,7 +260,7 @@ Additional feature-specific acceptance tests:
 - Verify moves from non-current nodes, both sides in manual mode, promotion, castling, en passant, invalid/canceled drops, and terminal nodes.
 - Verify synchronized main board, history, flags, Card View, autosave and JSON round-trip; no changes to the saved tree schema are required by this proposal.
 - Verify pan/zoom, auto-follow, orientation, touch/keyboard usability and performance on representative larger trees. Refine density and interaction thresholds before implementation.
-- Status: backlog/design proposal only; no implementation or runtime verification.
+- Status: implemented in candidate v1.37.0. Tree nodes render full 8×8 boards (128px, graphical glyphs, orientation follows the flip setting, last-move highlight, flag/pin/result indicators preserved) with enlarged node spacing for all four layouts. Click/tap select-and-move and pointer drag both play directly on any nonterminal node board; selecting/playing first makes that node current without recentering (pausing the computer like other navigation), then routes through the shared attemptMove/commitMove pipeline, so replay reuses the existing child, promotion uses the existing dialog, and illegal/canceled moves create nothing. Terminal/result nodes are not playable. Node boards add no tab stops; the node itself stays focusable (Enter/Space selects it) and main-board keyboard play remains the accessible move path. Verification: Node tests plus a jsdom DOM harness (boards render, click-move, replay reuse, branching, non-current play, illegal move creates nothing, main board sync). Real-browser, touch, drag feel, and large-tree performance (64 DOM cells per node, no virtualization) remain unverified.
 
 ### Earlier Card View proposal: alternate rows above and below
 
@@ -415,7 +415,7 @@ When the user declares the app complete to the desired scope:
 
 - **Maintenance document:** v1.7.0 (stored at the stable path `ChessTheInfinity-Maintenance.md`; older revisions remain in Git history, not as separate files).
 - **Current accepted local application:** v1.34.3. The user reviewed the changes and reported they look good.
-- **Current candidate application:** v1.36.0 in [index.html](./index.html): Goal View (fork/flagged/pinned positions, deduplicated, fork = at least two move children; result records do not count) and a pinned "home" position that survives navigation and persists in autosave/JSON (optional `pinnedId` in format v1; stale ids dropped on import). v1.35.3 (position-label fix) was merged; v1.35.2 was merged, deployed to GitHub Pages, and passed real-browser acceptance; the kieramoon.com copy is intentionally older and unsynced.
+- **Current candidate application:** v1.37.0 in [index.html](./index.html): playable chessboard nodes in Tree View (full board per node, click/tap and drag move entry through the shared commit pipeline; see section 9). v1.36.0 (Goal View + pinned position) was merged. v1.35.2 was merged, deployed to GitHub Pages, and passed real-browser acceptance; the kieramoon.com copy is intentionally older and unsynced.
 - **Historical user confirmation:** the user tested node flagging in v1.32.0 and reported that it worked pretty well.
 - **Implemented flag controls:** Flag/Unflag Position, Previous Flag, Next Flag, and a direct-jump flag list. Navigation follows tree traversal order across all branches and wraps at either end.
 - **Implemented visual treatment:** flag icon and distinct gold highlight for flagged nodes in Tree View and Card View.
@@ -424,11 +424,11 @@ When the user declares the app complete to the desired scope:
 - **Testing status:** v1.34.3 passed local Chrome checks described in section 3. For v1.35.2, `npm test` passed 8 Node tests and syntax checks passed for the local JavaScript files in this session; a jsdom DOM harness passed duplicate-move reuse, branching, keyboard play, and autosave checks; real-browser acceptance for v1.35.2 subsequently passed on the GitHub Pages deployment.
 - **Save model:** `ChessTheInfinity` JSON format v1. The optional `flagged` node property preserves backward compatibility with older saves.
 - **Import and export:** v1.33.0 adds PGN import, including nested variations and optional metadata that round-trips through JSON.
-- **Next feature:** playable chessboard nodes (Goal View shipped in the v1.36.0 candidate).
+- **Next feature:** target-position progression (playable chessboard nodes are in the v1.37.0 candidate).
 - **Deferred idea:** White/Black node-tree filtering remains a possible future feature; its exact meaning must be clarified before implementation.
 - **Offline availability:** local folder use and cached hosted use passed Chrome checks. Physical mobile browser behavior remains unverified.
 - **Deployment:** GitHub Pages deployment run #11 succeeded on November 3, 2026, for commit `1196beea82b4200086de3c8038e0ab5606a43c57`. The Actions history shows automatic deployment runs following updates to `main`. v1.35.2 was merged and deployed to GitHub Pages (krmrgold.github.io/Chess-The-Infinity).
-- **Current feature queue:** Playable chessboard nodes (priority not yet assigned), target-position progression, optional computer-vs-computer spectator play, and possible multiplayer. Goal View and pinned position are in the v1.36.0 candidate.
+- **Current feature queue:** Target-position progression, optional computer-vs-computer spectator play, and possible multiplayer. Goal View and pinned position shipped in v1.36.0; playable chessboard nodes are in the v1.37.0 candidate.
 
 - **Earlier design proposal:** branch-centered Card View with the current branch in a central left/right row and independently horizontally scrollable alternate-branch rows above and below. See “Earlier Card View proposal: alternate rows above and below” and its acceptance checks. Candidate v1.34.0 implements the current line at the top with alternates below.
 - **Application source:** `index.html`, `tree-utils.js`, `pgn-import.js`, `offline.js`, and the bundled scripts in `vendor/`. Regression tests are in `tests/`; CI is `.github/workflows/test.yml`.
