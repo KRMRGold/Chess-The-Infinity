@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.45.1</title>
+<title>Chess the Infinity v1.46.0</title>
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
 <script src="vendor/pgn-parser.js"></script>
@@ -275,7 +275,8 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 .tree-viewport.card-mode { overflow-x:hidden; overflow-y:scroll; overscroll-behavior-y:contain; cursor:default; touch-action:auto; background-image:none; user-select:auto; -webkit-user-select:auto; }
 .tree-viewport.card-mode #cardView, .tree-viewport.card-mode #goalView { display:flex; flex-direction:column; width:100%; min-height:100%; height:auto; overflow:visible; }
 .tree-viewport.card-mode #cardView[hidden], .tree-viewport.card-mode #goalView[hidden] { display:none; }
-.tree-viewport.card-mode .tree-canvas, .tree-viewport.card-mode .node-board { width:128px; margin:2px auto; }
+.tree-viewport.card-mode .tree-canvas { width:128px; margin:2px auto; }
+.tree-viewport.card-mode .node-board { width:100%; margin:0; }
 .node-square { position:relative; cursor:pointer; touch-action:none; }
 .node-square .mini-piece { pointer-events:none; }
 .node-square.selected { box-shadow:inset 0 0 0 3px var(--accent2); }
@@ -300,7 +301,7 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 .card-view { padding:12px; display:flex; flex-direction:column; gap:10px; min-width:0; }
 .card-view[hidden] { display:none; }
 .card-row {
-  --card-width:150px;
+  --card-width:190px;
   min-width:0; padding:8px; border:1px solid var(--line); border-radius:12px;
   background:var(--panel);
 }
@@ -315,7 +316,7 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 .card-arrow { width:36px; height:36px; padding:0; font-size:21px; line-height:1; }
 .card-track {
   display:flex; gap:8px; min-width:0; overflow-x:auto; overflow-y:hidden;
-  padding:5px 4px 8px; scroll-snap-type:x proximity; scrollbar-width:thin;
+  padding:14px 6px 12px; scroll-snap-type:x proximity; scrollbar-width:thin;
 }
 .card-track { overscroll-behavior-x:none; align-items:flex-start; }
 .timeline-item { flex:0 0 var(--card-width); display:flex; flex-direction:column; gap:5px; min-width:0; }
@@ -331,6 +332,23 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 }
 .node-card:hover { border-color:var(--accent); }
 .node-card.active { border-color:var(--accent2); box-shadow:inset 0 0 0 1px var(--accent2); }
+/* Timeline pizzazz: fixed-size cards, pop/dim via transform+opacity only
+   so the current card changing never shifts layout. */
+.timeline-item .node-card { opacity:.68; transform:scale(.95); transition:transform .25s ease,opacity .25s ease,box-shadow .25s ease; }
+.timeline-item .node-card:hover { opacity:.9; }
+.timeline-item .node-card.active { opacity:1; transform:scale(1.04); box-shadow:0 0 0 2px var(--accent2),0 10px 28px #000a,0 0 24px #2dd4bf44; }
+.mini-board { position:relative; }
+.card-arrow-layer { position:absolute; inset:0; z-index:4; pointer-events:none; }
+.last-move-arrow { --arrow-color:#e9b949; --arrow-shadow:#4a3503; opacity:.85; }
+.premove-arrow { --arrow-color:#c084fc; --arrow-shadow:#3b0764; }
+.premove-arrow.draft { opacity:.7; }
+.card-hint { color:var(--muted); font-size:11px; padding:2px 4px 0; }
+.premove-bar { display:flex; align-items:center; flex-wrap:wrap; gap:5px; min-height:36px; padding:4px; }
+.premove-bar select { min-height:32px; border:1px solid var(--line); border-radius:8px; background:var(--panel2); color:var(--text); padding:5px 7px; font:inherit; font-size:12px; }
+.premove-bar button { min-height:32px; padding:5px 10px; font-size:12px; font-weight:700; border-radius:8px; }
+.premove-chip { border:1px solid #9b83ed; color:#d8ccff; background:#2a2145; border-radius:999px; }
+.premove-chip.failed { border-color:#e05260; color:#ffd9df; background:#4a1f28; }
+.premove-empty { color:var(--muted); font-size:11px; }
 .node-card.flagged { border-color:#e6b85c; }
 .node-card.target { border-color:#f0a35e; box-shadow:inset 0 0 0 1px #f0a35e; }
 .node-card.active.target { box-shadow:inset 0 0 0 2px var(--accent2); }
@@ -1051,6 +1069,16 @@ let boardKeyboardFocus = false;
 let nodeSelection = null; // {nodeId, square, targets[]} for Tree View board play
 let nodeDrag = null;
 let suppressNodeClick = false;
+// Card View replay + premove queue (transient, never saved).
+let replaying = false;
+let replayTimer = null;
+let premoveQueue = []; // [{from,to,promotion,failed}]
+let premoveMode = "both"; // "both" | "computer"
+let premoveUserColor = null;
+let premoveRunning = false;
+let premoveRunToken = 0;
+let premoveApplying = false;
+let premoveDraft = null; // {pointerId,nodeId,from,to}
 
 // Cache only FEN-derived position data (never themed/oriented DOM), so theme
 // and board-flip changes cannot make an entry stale. The small LRU-style cap
@@ -1285,6 +1313,7 @@ function promoteCurrentToMainLine() {
 
 function gotoNode(id, options = {}) {
   if (!nodes[id]) return;
+  if (replaying && !options.keepReplay) stopReplay();
   nodeSelection = null;
   if (id !== currentId) resetEnginePosition(true);
   currentId = id;
@@ -1345,11 +1374,11 @@ function handleSquareClick(square) {
   clearPieceSelection();
 }
 
-function addBoardArrow(layer,move,arrowClass,order) {
+function addBoardArrow(layer,move,arrowClass,order,boardFlipped = flipped) {
   const center = square => {
     const file = square.charCodeAt(0) - 97;
     const rank = Number(square[1]) - 1;
-    return flipped ? [7.5-file,.5+rank] : [.5+file,7.5-rank];
+    return boardFlipped ? [7.5-file,.5+rank] : [.5+file,7.5-rank];
   };
   const [x,y] = center(move.from);
   const [endX,endY] = center(move.to);
@@ -1729,6 +1758,7 @@ function storeMove(move) {
 }
 
 function commitMove(input,computer = false) {
+  if (replaying) stopReplay();
   const before = snapshotState();
   const move = chess.move(input);
   if (!move) {
@@ -1759,7 +1789,7 @@ function commitMove(input,computer = false) {
   if (computer) {
     engineMessage = "Computer played " + move.san +
       (chess.game_over() ? " · Game over" : "");
-  } else if (computerColor === "both") {
+  } else if (computerColor === "both" && !premoveApplying) {
     // Manual takeover: playing a move yourself (only possible while the
     // spectator play is paused) ends computer-vs-computer cleanly instead
     // of leaving it paused over your game. resetEnginePosition() above has
@@ -1901,7 +1931,7 @@ function startComputerTurn() {
   if (isComputerTurn() && !engineSearch) requestEngineMove(false);
 }
 
-function requestEngineMove(suggestion) {
+function requestEngineMove(suggestion, onDone = null) {
   if (currentNode().result || chess.game_over()) return;
   // In Both Sides play the next search starts immediately; keep the move
   // just played in the status instead of replacing it with "thinking…".
@@ -1915,6 +1945,7 @@ function requestEngineMove(suggestion) {
   let url;
   function fail(message) {
     stopEngineSearch();
+    if (onDone) { const cb = onDone; onDone = null; cb(false); }
     if (!suggestion) enginePaused = true;
     engineMessage = message;
     renderEngineControls();
@@ -1955,6 +1986,7 @@ function requestEngineMove(suggestion) {
       }
       if (suggestion) {
         stopEngineSearch();
+        if (onDone) { const cb = onDone; onDone = null; cb(true); }
         engineSuggestion = move;
         engineMessage = "Suggested move: " + move.san;
         renderBoard();
@@ -1966,8 +1998,9 @@ function requestEngineMove(suggestion) {
         const delay = Math.max(0,minMoveMs - (performance.now() - startedAt));
         search.timeout = setTimeout(() => {
           if (engineSearch === search && currentNode() === position) {
-            commitMove({from,to,promotion},true);
-          }
+            const landed = commitMove({from,to,promotion},true);
+            if (onDone) { const cb = onDone; onDone = null; cb(landed); }
+          } else if (onDone) { const cb = onDone; onDone = null; cb(false); }
         },delay);
       }
     });
@@ -2142,9 +2175,12 @@ function cardMoveLabel(node) {
   return fullMove + (node.move.color === "b" ? "… " : ". ") + sanForNode(node);
 }
 
-function renderNodeCard(n, goalEntry = null) {
-  const el = document.createElement("button");
-  el.type = "button";
+function renderNodeCard(n, goalEntry = null, playable = false) {
+  // A div (like tree nodes) so playable mini-board squares and chips can
+  // live inside without nesting interactive elements in a <button>.
+  const el = document.createElement("div");
+  el.setAttribute("role","button");
+  el.tabIndex = 0;
   const active = n.id === currentId;
   const isTarget = n.id === targetId;
   el.className = "node-card" + (active ? " active" : "") + (n.flagged ? " flagged" : "") + (isTarget ? " target" : "");
@@ -2167,7 +2203,20 @@ function renderNodeCard(n, goalEntry = null) {
   foot.className = "node-card-foot";
   const turn = n.fen.split(" ")[1] === "b" ? "Black to move" : "White to move";
   foot.textContent = active ? "Current position" : n.result ? "Game ended" : turn;
-  el.append(top,renderMiniBoard(n),foot);
+  const boardEl = playable ? renderNodeBoard(n) : renderMiniBoard(n);
+  // Last-move arrow on every card; queued premove arrows (numbered) on
+  // the active card. Card boards face the side to move.
+  const layer = document.createElement("div");
+  layer.className = "card-arrow-layer";
+  layer.setAttribute("aria-hidden","true");
+  const cardFlipped = n.fen.split(" ")[1] === "b";
+  if (n.move) addBoardArrow(layer,n.move,"last-move-arrow",undefined,cardFlipped);
+  if (playable && active) {
+    premoveQueue.forEach((move,index) =>
+      addBoardArrow(layer,move,"premove-arrow",index+1,cardFlipped));
+  }
+  boardEl.appendChild(layer);
+  el.append(top,boardEl,foot);
   if (goalEntry || isTarget) {
     const badges = document.createElement("span");
     badges.className = "node-badges";
@@ -2186,7 +2235,38 @@ function renderNodeCard(n, goalEntry = null) {
   el.setAttribute("aria-label",label + ", position " + (n.ply+1) + ", " + moveLabel(n) + (n.result ? ", game ended" : ", " + turn) +
     (n.flagged ? ", flagged" : "") + (isTarget ? ", target" : "") +
     (goalEntry?.fork ? ", fork" : ""));
-  el.addEventListener("click",() => gotoNode(n.id));
+  el.addEventListener("click",e => {
+    if (suppressNodeClick) { suppressNodeClick = false; return; }
+    const squareEl = playable ? e.target.closest?.(".node-square") : null;
+    if (squareEl && el.contains(squareEl)) {
+      handleNodeSquareClick(n, squareEl.dataset.square);
+    } else {
+      gotoNode(n.id);
+    }
+  });
+  el.addEventListener("keydown",e => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      gotoNode(n.id);
+    }
+  });
+  if (playable) {
+    el.addEventListener("contextmenu",e => e.preventDefault());
+    el.addEventListener("pointerdown",e => {
+      const squareEl = e.target.closest?.(".node-square");
+      if (!squareEl) return;
+      if (e.button === 0) {
+        // Same drag machinery as tree node boards.
+        nodeDrag = {nodeId:n.id, from:squareEl.dataset.square,
+          x:e.clientX, y:e.clientY, active:false, squareEl};
+      } else if (e.button === 2) {
+        // Right-drag queues a premove instead of drawing an annotation.
+        e.preventDefault();
+        premoveDraft = {pointerId:e.pointerId,nodeId:n.id,
+          from:squareEl.dataset.square,to:squareEl.dataset.square};
+      }
+    });
+  }
   return el;
 }
 
@@ -2201,8 +2281,142 @@ function centerCardInRow(card, behavior = "smooth") {
 
 function revealCurrentCard() {
   $("treeViewport").scrollTop = 0;
-  centerCardInRow($("cardView").querySelector(".node-card.active"),"auto");
+  centerCardInRow($("cardView").querySelector(".node-card.active"),replaying ? "smooth" : "auto");
 }
+
+
+// --- Card View replay -------------------------------------------------
+function nextTimelineNode(node) {
+  const kids = (node.children || []).map(id => nodes[id]);
+  return kids.find(child => child?.move) || kids.find(child => child?.result) || null;
+}
+function stopReplay() {
+  if (!replaying && !replayTimer) return;
+  replaying = false;
+  clearInterval(replayTimer);
+  replayTimer = null;
+  if (viewMode === "card") renderCardView();
+}
+function toggleReplay() {
+  if (replaying) { stopReplay(); return; }
+  if (!nextTimelineNode(currentNode())) {
+    if (currentId === rootId) return; // nothing to replay
+    gotoNode(rootId,{keepReplay:true}); // at the end: restart from Start
+  }
+  replaying = true;
+  renderCardView();
+  replayTimer = setInterval(() => {
+    const next = nextTimelineNode(currentNode());
+    if (!next) { stopReplay(); return; }
+    gotoNode(next.id,{keepReplay:true});
+    if (!nextTimelineNode(currentNode())) stopReplay();
+  },900);
+}
+
+// --- Card View premove queue ------------------------------------------
+// Right-drag on a card queues {from,to}; Play applies the queue through
+// the normal commitMove pipeline. "Both sides" plays the whole queue
+// alternating colors (premove an entire game); "Vs computer" treats the
+// queue as your moves and lets the engine reply between them.
+function clearPremoveQueue() {
+  premoveRunToken++;
+  premoveRunning = false;
+  premoveQueue = [];
+  premoveUserColor = null;
+  premoveDraft = null;
+}
+function queuePremove(node, from, to) {
+  if (from === to) return;
+  if (!premoveQueue.length) premoveUserColor = node.fen.split(" ")[1] || "w";
+  let promotion = null;
+  const piece = new Chess(node.fen).get(from);
+  if (piece?.type === "p" && (to[1] === "8" || to[1] === "1")) promotion = "q";
+  premoveQueue.push({from,to,promotion,failed:false});
+  renderCardView();
+}
+const premoveSleep = ms => new Promise(resolve => setTimeout(resolve,ms));
+function pausePremoveQueue() {
+  premoveRunToken++;
+  premoveRunning = false;
+  resetEnginePosition(); // discard any in-flight engine reply
+  if (viewMode === "card") renderCardView();
+}
+async function runPremoveQueue() {
+  if (premoveRunning) { pausePremoveQueue(); return; }
+  if (!premoveQueue.length) return;
+  stopReplay();
+  if (computerColor) enginePaused = true; // queue drives; engine modes pause
+  resetEnginePosition();
+  premoveRunning = true;
+  const token = ++premoveRunToken;
+  renderCardView();
+  while (premoveQueue.length && token === premoveRunToken) {
+    const move = premoveQueue.shift();
+    premoveApplying = true;
+    const landed = commitMove({from:move.from,to:move.to,
+      promotion:move.promotion || undefined});
+    premoveApplying = false;
+    if (!landed) {
+      move.failed = true;
+      premoveQueue.unshift(move);
+      break;
+    }
+    if (viewMode === "card") renderCardView();
+    if (currentNode().result || chess.game_over()) break;
+    if (premoveMode !== "computer" && !premoveQueue.length) break;
+    if (premoveMode === "computer") {
+      if (chess.turn() === premoveUserColor) break; // queue out of sync
+      const replied = await new Promise(resolve =>
+        requestEngineMove(false,resolve));
+      if (!replied || token !== premoveRunToken) break;
+      if (viewMode === "card") renderCardView();
+      await premoveSleep(350);
+    } else {
+      await premoveSleep(700);
+    }
+  }
+  if (token === premoveRunToken) {
+    premoveRunning = false;
+    if (viewMode === "card") renderCardView();
+  }
+}
+// Right-drag draft arrow follows the pointer on the card it started on.
+document.addEventListener("pointermove",e => {
+  if (!premoveDraft || premoveDraft.pointerId !== e.pointerId) return;
+  const squareEl = document.elementFromPoint?.(e.clientX,e.clientY)
+    ?.closest?.(".node-square");
+  const boardEl = squareEl?.closest?.(".node-board");
+  const to = boardEl?.dataset.nodeId === premoveDraft.nodeId
+    ? squareEl.dataset.square : null;
+  if (to === premoveDraft.to) return;
+  premoveDraft.to = to;
+  const card = document.querySelector(
+    '#cardView .node-card[data-node-id="' + premoveDraft.nodeId + '"]');
+  const layer = card?.querySelector(".card-arrow-layer");
+  if (!layer) return;
+  layer.querySelector(".premove-arrow.draft")?.remove();
+  if (to && to !== premoveDraft.from) {
+    const node = nodes[premoveDraft.nodeId];
+    addBoardArrow(layer,{from:premoveDraft.from,to},"premove-arrow draft",
+      undefined,node.fen.split(" ")[1] === "b");
+  }
+});
+document.addEventListener("pointerup",e => {
+  if (!premoveDraft || premoveDraft.pointerId !== e.pointerId || e.button !== 2) return;
+  const draft = premoveDraft;
+  premoveDraft = null;
+  const node = nodes[draft.nodeId];
+  if (node && draft.to && draft.to !== draft.from) {
+    queuePremove(node,draft.from,draft.to);
+  } else if (viewMode === "card") {
+    renderCardView(); // clear any draft arrow
+  }
+});
+document.addEventListener("pointercancel",() => {
+  if (!premoveDraft) return;
+  premoveDraft = null;
+  if (viewMode === "card") renderCardView();
+});
 
 function renderCardView(revealCurrent = false) {
   const view = $("cardView");
@@ -2254,7 +2468,7 @@ function renderCardView(revealCurrent = false) {
   for (const node of timeline) {
     const item = document.createElement("div");
     item.className = "timeline-item";
-    item.appendChild(renderNodeCard(node));
+    item.appendChild(renderNodeCard(node,null,true));
     // Branch chips: other moves that were possible instead of this one.
     const parent = nodes[node.parentId];
     const siblings = parent ? (parent.children || []).map(id => nodes[id])
@@ -2269,7 +2483,7 @@ function renderCardView(revealCurrent = false) {
         chip.textContent = "also " + cardMoveLabel(sibling);
         chip.title = "Switch the timeline to this branch";
         chip.setAttribute("aria-label","Switch timeline to branch " + cardMoveLabel(sibling));
-        chip.addEventListener("click",() => gotoNode(sibling.id));
+        chip.addEventListener("click",() => gotoNode(sibling.id,{keepReplay:true}));
         chips.appendChild(chip);
       }
       item.appendChild(chips);
@@ -2277,10 +2491,18 @@ function renderCardView(revealCurrent = false) {
     track.appendChild(item);
   }
 
-  if (timeline.length > 1) {
+  {
     const controls = document.createElement("div");
     controls.className = "card-row-controls";
-    for (const [direction, glyph, label] of [[-1,"\u25c0","left"],[1,"\u25b6","right"]]) {
+    const replayBtn = document.createElement("button");
+    replayBtn.type = "button";
+    replayBtn.className = "card-replay";
+    replayBtn.textContent = replaying ? "\u23f8 Pause" : "\u25b6 Replay";
+    replayBtn.title = "Play through this timeline";
+    replayBtn.disabled = timeline.length < 2;
+    replayBtn.addEventListener("click",toggleReplay);
+    controls.appendChild(replayBtn);
+    for (const [direction, glyph, label] of timeline.length > 1 ? [[-1,"\u25c0","left"],[1,"\u25b6","right"]] : []) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "card-arrow";
@@ -2291,7 +2513,58 @@ function renderCardView(revealCurrent = false) {
     }
     head.appendChild(controls);
   }
-  row.append(head,track);
+  const hint = document.createElement("div");
+  hint.className = "card-hint";
+  hint.textContent = "Drag to move \u00b7 Right-drag to queue a premove (promotion = queen)";
+  const bar = document.createElement("div");
+  bar.className = "premove-bar";
+  const modeSelect = document.createElement("select");
+  modeSelect.setAttribute("aria-label","Premove mode");
+  for (const [value,label] of [["both","Both sides"],["computer","Vs computer"]]) {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    option.selected = premoveMode === value;
+    modeSelect.appendChild(option);
+  }
+  modeSelect.addEventListener("change",() => { premoveMode = modeSelect.value; });
+  const playBtn = document.createElement("button");
+  playBtn.type = "button";
+  playBtn.textContent = premoveRunning ? "\u23f8 Pause queue" : "\u25b6 Play queue";
+  playBtn.disabled = !premoveQueue.length && !premoveRunning;
+  playBtn.addEventListener("click",runPremoveQueue);
+  const clearBtn = document.createElement("button");
+  clearBtn.type = "button";
+  clearBtn.textContent = "Clear";
+  clearBtn.disabled = !premoveQueue.length;
+  clearBtn.addEventListener("click",() => {
+    clearPremoveQueue();
+    renderCardView();
+  });
+  bar.append(modeSelect,playBtn,clearBtn);
+  if (!premoveQueue.length) {
+    const empty = document.createElement("span");
+    empty.className = "premove-empty";
+    empty.textContent = "No premoves queued";
+    bar.appendChild(empty);
+  }
+  premoveQueue.forEach((move,index) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "premove-chip" + (move.failed ? " failed" : "");
+    chip.textContent = (index+1) + ". " + move.from + "\u2192" + move.to +
+      (move.promotion ? "=Q" : "");
+    chip.title = move.failed ? "Illegal here \u2014 click to remove"
+      : "Click to remove this premove";
+    chip.disabled = premoveRunning;
+    chip.addEventListener("click",() => {
+      premoveQueue.splice(index,1);
+      if (!premoveQueue.length) premoveUserColor = null;
+      renderCardView();
+    });
+    bar.appendChild(chip);
+  });
+  row.append(head,hint,bar,track);
   view.appendChild(row);
   track.scrollLeft = savedScroll;
 
@@ -2341,6 +2614,10 @@ function renderGoalView() {
 }
 
 function setViewMode(mode) {
+  if (mode !== "card") {
+    if (replaying) stopReplay();
+    if (premoveRunning) pausePremoveQueue();
+  }
   viewMode = mode;
   const nonTree = viewMode !== "tree";
   $("treeViewport").classList.toggle("card-mode",nonTree);
@@ -3139,6 +3416,8 @@ $("deleteBtn").addEventListener("click",async () => {
 $("newGameBtn").addEventListener("click",async () => {
   if (!await appConfirm("Start a new game? The current tree will be replaced.")) return;
   pushUndoHistory();
+  clearPremoveQueue();
+  stopReplay();
   chess.reset();
   resetEnginePosition();
   enginePaused=false;
@@ -3280,6 +3559,8 @@ async function importPgnText(text) {
 }
 
 function applyImportedTree(imported) {
+  clearPremoveQueue();
+  stopReplay();
   pushUndoHistory();
   resetEnginePosition(true);
   nodes=imported.nodes;
