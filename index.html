@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.53.3</title>
+<title>Chess the Infinity v1.55.0</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20rx%3D%2222%22%20fill%3D%22%23262a3a%22%2F%3E%3Cpath%20d%3D%22M18%2052c0-12%2014-16%2021-6l22%2013c7%2010%2021%206%2021-7s-14-16-21-6L39%2059c-7%2010-21%206-21-7z%22%20fill%3D%22none%22%20stroke%3D%22%23a594ff%22%20stroke-width%3D%227%22%2F%3E%3Cg%20fill%3D%22%2310121a%22%20stroke%3D%22%23a594ff%22%20stroke-width%3D%222%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2221%22%20r%3D%229.5%22%2F%3E%3Cpath%20d%3D%22M40%2033.5Q50%2030%2060%2033.5L61.5%2039Q50%2035.5%2038.5%2039Z%22%2F%3E%3Cpath%20d%3D%22M42%2039Q43.5%2052%2038%2062L62%2062Q56.5%2052%2058%2039Q50%2036.5%2042%2039Z%22%2F%3E%3Cpath%20d%3D%22M35%2062L65%2062L67%2069Q50%2072.5%2033%2069Z%22%2F%3E%3Cpath%20d%3D%22M31%2071.5Q50%2075%2069%2071.5L70.5%2079Q50%2083%2029.5%2079Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
@@ -371,6 +371,7 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 .last-move-arrow { --arrow-color:#e9b949; --arrow-shadow:#4a3503; opacity:.85; }
 .premove-arrow { --arrow-color:#c084fc; --arrow-shadow:#3b0764; }
 .premove-arrow.draft { opacity:.7; }
+.suggestion-arrow { --arrow-color:#4ade80; --arrow-shadow:#052e16; }
 .card-hint { color:var(--muted); font-size:11px; padding:2px 4px 0; }
 .premove-bar { display:flex; align-items:center; flex-wrap:wrap; gap:5px; min-height:36px; padding:4px; }
 .premove-bar select { min-height:32px; border:1px solid var(--line); border-radius:8px; background:var(--panel2); color:var(--text); padding:5px 7px; font:inherit; font-size:12px; }
@@ -586,8 +587,8 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 .square.in-check { box-shadow:inset 0 0 0 4px var(--check-square); }
 .light .coord { color:var(--coord-light,#53617a); }
 .dark .coord { color:var(--coord-dark,#edf0fa); }
-.piece.white { color:var(--white-fill,#fff); -webkit-text-fill-color:var(--white-fill,#fff); -webkit-text-stroke:.65px var(--white-outline,#18202d); text-shadow:0 1px 1px #0003; }
-.piece.black { color:var(--black-fill,#202534); -webkit-text-fill-color:var(--black-fill,#202534); -webkit-text-stroke:.65px var(--black-outline,#fff); text-shadow:0 1px 1px #0003; }
+.piece.white { color:var(--white-fill,#fff); -webkit-text-fill-color:var(--white-fill,#fff); text-shadow:0 2px 3px #0009; }
+.piece.black { color:var(--black-fill,#202534); -webkit-text-fill-color:var(--black-fill,#202534); text-shadow:0 1px 2px #fff8; }
 .piece.outline { color:transparent !important; -webkit-text-fill-color:transparent !important; text-shadow:none !important; filter:none !important; }
 .piece.white.outline { -webkit-text-stroke:2.5px var(--white-outline,#18202d); }
 .piece.black.outline { -webkit-text-stroke:2.5px var(--black-outline,#fff); }
@@ -1568,7 +1569,7 @@ window.addEventListener("pointerup",event => {
     const key = from + to;
     if (boardAnnotations.has(key)) boardAnnotations.delete(key);
     else boardAnnotations.set(key,{from,to});
-  } else if (to === from && !arrowDraft.premove) {
+  } else if (to === from) {
     if (highlightedSquares.has(from)) highlightedSquares.delete(from);
     else highlightedSquares.add(from);
   }
@@ -2058,6 +2059,7 @@ function requestEngineMove(suggestion, onDone = null) {
         engineSuggestion = move;
         engineMessage = "Suggested move: " + move.san;
         renderBoard();
+        renderTree();
         renderEngineControls();
       } else {
         clearTimeout(search.timeout);
@@ -2403,6 +2405,11 @@ document.addEventListener("pointerup",e => {
   const node = nodes[draft.nodeId];
   if (node && draft.to && draft.to !== draft.from) {
     queuePremove(node,draft.from,draft.to);
+  } else if (node && draft.to === draft.from) {
+    if (highlightedSquares.has(draft.from)) highlightedSquares.delete(draft.from);
+    else highlightedSquares.add(draft.from);
+    renderBoardAnnotations();
+    renderTree();
   } else if (viewMode === "card") {
     renderQueueBar(); // clear any draft arrow
   }
@@ -2597,6 +2604,21 @@ function buildNodeBoard(n) {
   layer.setAttribute("aria-hidden","true");
   if (n.move) {
     addBoardArrow(layer,n.move,"last-move-arrow",undefined,
+      n.fen.split(" ")[1] === "b");
+  }
+  if (n.id === currentId) {
+    const flippedBoard = n.fen.split(" ")[1] === "b";
+    for (const square of highlightedSquares) {
+      const file = square.charCodeAt(0)-97, rank = Number(square[1])-1;
+      const mark = document.createElement("span");
+      mark.className = "annotation-square";
+      mark.style.left = (flippedBoard ? 7-file : file)*12.5 + "%";
+      mark.style.top = (flippedBoard ? rank : 7-rank)*12.5 + "%";
+      layer.appendChild(mark);
+    }
+  }
+  if (n.id === currentId && engineSuggestion) {
+    addBoardArrow(layer,engineSuggestion,"suggestion-arrow",undefined,
       n.fen.split(" ")[1] === "b");
   }
   if (n.id === currentId && premoveQueue.length) {
