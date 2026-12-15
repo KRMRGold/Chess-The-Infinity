@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.44.1</title>
+<title>Chess the Infinity v1.44.0</title>
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
 <script src="vendor/pgn-parser.js"></script>
@@ -330,11 +330,7 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
   display:flex; gap:8px; min-width:0; overflow-x:auto; overflow-y:hidden;
   padding:5px 4px 8px; scroll-snap-type:x proximity; scrollbar-width:thin;
 }
-.current-line .card-track { overscroll-behavior-x:none; }
-.current-line .card-track::before,
-.current-line .card-track::after {
-  content:""; flex:0 0 max(0px,calc((100% - var(--card-width))/2 - 8px));
-}
+.card-track { overscroll-behavior-x:none; }
 .node-card {
   flex:0 0 var(--card-width); min-width:0; padding:7px;
   border:1px solid var(--line); border-radius:9px;
@@ -834,7 +830,7 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; }
         <button id="promoteBtn" title="Make the current position's path the main line" disabled>Promote</button>
       </div>
       <div class="toolbar-group" role="group" aria-label="Target">
-        <button id="targetBtn" title="Set the current position as the target to progress toward">Set Target</button>
+        <button id="targetBtn" title="Set the current position as the target to progress toward">🎯 Set Target</button>
         <button id="gotoTargetBtn" title="Jump to the target position" disabled>Go</button>
         <button id="targetBackBtn" class="icon-btn" title="Step back along the target path toward the start" aria-label="Step toward start along target path" disabled>◀</button>
         <button id="targetForwardBtn" class="icon-btn" title="Step forward along the target path" aria-label="Step toward target" disabled>▶</button>
@@ -1231,7 +1227,7 @@ function renderTargetControls() {
   const targetBtn=$("targetBtn"), gotoBtn=$("gotoTargetBtn");
   if (!targetBtn || !gotoBtn) return;
   const isTargetHere = targetId !== null && targetId === currentId;
-  targetBtn.textContent = isTargetHere ? "Clear Target" : "Set Target";
+  targetBtn.textContent = isTargetHere ? "🎯 Clear Target" : "🎯 Set Target";
   targetBtn.classList.toggle("active",isTargetHere);
   targetBtn.title = isTargetHere
     ? "Clear the target position"
@@ -2201,7 +2197,7 @@ function renderNodeCard(n, goalEntry = null) {
     };
     if (goalEntry?.fork) addBadge("Fork","fork");
     if (goalEntry?.flagged) addBadge("⚑ Flagged","flagged-badge");
-    if (isTarget) addBadge("Target","target-badge");
+    if (isTarget) addBadge("🎯 Target","target-badge");
     if (active) addBadge("Current","current-badge");
     el.appendChild(badges);
   }
@@ -2336,7 +2332,7 @@ function renderGoalView() {
   if (!entries.length) {
     const empty = document.createElement("div");
     empty.className = "goal-empty";
-    empty.textContent = "No goal positions yet. Branch from a position to create a fork, flag a position with ⚑ Flag Position, or set one as the target with Set Target, and it will show up here.";
+    empty.textContent = "No goal positions yet. Branch from a position to create a fork, flag a position with ⚑ Flag Position, or set one as the target with 🎯 Set Target, and it will show up here.";
     view.appendChild(empty);
     return;
   }
@@ -2551,7 +2547,7 @@ function renderTree() {
 
     el.append(move,renderNodeBoard(n),turn,meta);
     if (n.flagged) { const flag=document.createElement("span"); flag.className="node-flag"; flag.textContent="⚑ FLAGGED"; el.appendChild(flag); }
-    if (n.id===targetId) { const tgt=document.createElement("span"); tgt.className="node-flag"; tgt.style.color="#f0a35e"; tgt.textContent="TARGET"; el.appendChild(tgt); }
+    if (n.id===targetId) { const tgt=document.createElement("span"); tgt.className="node-flag"; tgt.style.color="#f0a35e"; tgt.textContent="🎯 TARGET"; el.appendChild(tgt); }
 
     if (positionStatus) {
       const status=document.createElement("span");
