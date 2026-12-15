@@ -174,11 +174,11 @@
 
   /*
    * Goal View entries in tree order: fork nodes, flagged nodes, and the
-   * pinned node, deduplicated (one entry per node, with every property it
+   * target node, deduplicated (one entry per node, with every property it
    * has marked). Traversal is iterative and cycle-safe; unreachable or
    * missing nodes are skipped. The tree is not modified.
    */
-  function selectGoalNodes(nodes, rootId, pinnedId, targetId) {
+  function selectGoalNodes(nodes, rootId, targetId) {
     const entries = [];
     if (!nodes || !nodes[rootId]) return entries;
     const visited = new Set();
@@ -190,22 +190,16 @@
       visited.add(id);
       const fork = isForkNode(nodes, node);
       const flagged = node.flagged === true;
-      const pinned = pinnedId != null && id === pinnedId;
       const target = targetId != null && id === targetId;
-      if (fork || flagged || pinned || target) entries.push({ node, fork, flagged, pinned, target });
+      if (fork || flagged || target) entries.push({ node, fork, flagged, target });
       const children = Array.isArray(node.children) ? node.children : [];
       for (let i = children.length - 1; i >= 0; i -= 1) stack.push(children[i]);
     }
     return entries;
   }
 
-  // A pinned id is only kept when it names an existing node; anything else
+  // A target id is only kept when it names an existing node; anything else
   // (missing in old saves, stale after import/deletion) becomes null.
-  function validPinnedId(nodes, pinnedId) {
-    return typeof pinnedId === "string" && nodes && nodes[pinnedId] ? pinnedId : null;
-  }
-
-  // Same rule for the target id.
   function validTargetId(nodes, targetId) {
     return typeof targetId === "string" && nodes && nodes[targetId] ? targetId : null;
   }
@@ -282,7 +276,6 @@
     parseFenPosition,
     isForkNode,
     selectGoalNodes,
-    validPinnedId,
     validTargetId,
     pathToNode,
     targetProgress,
