@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.49.0</title>
+<title>Chess the Infinity v1.49.1</title>
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
 <script src="vendor/pgn-parser.js"></script>
@@ -335,8 +335,13 @@ button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 .node-card-top { display:flex; align-items:center; gap:6px; min-width:0; }
 .mainline-badge { margin-left:auto; padding:2px 7px; border-radius:999px; font-size:10px; font-weight:900;
   letter-spacing:.4px; background:#21413f; color:var(--accent2); border:1px solid var(--accent2); vertical-align:1px; }
-.check-badge { margin-left:auto; padding:2px 7px; border-radius:999px; font-size:10px; font-weight:900; letter-spacing:.4px; background:#5a1f24; color:#ffb4ab; border:1px solid #e5534b; }
-.check-badge + .mainline-badge { margin-left:0; }
+.status-badge, .check-badge { display:inline-flex; align-items:center; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:900; letter-spacing:.5px; line-height:1.2; white-space:nowrap; background:#5a1f24; color:#ffb4ab; border:1px solid #e5534b; }
+.status-badge[hidden] { display:none; }
+#bannerStatus { justify-self:start; }
+.status-badge.stalemate { background:#685126; color:#ffedbd; border-color:#c9a227; }
+.status-badge.draw { background:#414653; color:#e3e6ee; border-color:#8b98b3; }
+.node-card-top .status-badge, .tree-node .status-badge, .branch-mini .status-badge { margin-left:auto; font-size:10px; padding:2px 7px; }
+.status-badge + .mainline-badge { margin-left:0; }
 .card-branch-nav { min-height:36px; padding:0 10px; font-size:12px; font-weight:800; }
 .node-card {
   flex:0 0 var(--card-width); min-width:0; padding:7px;
@@ -789,6 +794,7 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; }
     <div class="orientation-banner" id="orientationBanner" role="status" aria-live="polite">
       <span class="orientation-side white-chip" id="orientationSide">WHITE AT BOTTOM</span>
       <span class="orientation-turn" id="orientationTurn">WHITE TO MOVE</span>
+      <span class="status-badge" id="bannerStatus" hidden></span>
     </div>
     <div class="board-area" id="boardArea">
       <div class="board" id="board" role="group" aria-label="Chessboard. Tab to a square, use arrow keys to move between squares, and press Enter or Space to select a piece or destination."></div>
@@ -828,7 +834,7 @@ dialog.appearance-dialog::backdrop { background:#05060bcc; }
         <div id="engineStatus" class="engine-status" role="status"></div>
       </div>
       <div class="move-info">
-        <span id="gameStatus"></span>
+        <span id="gameStatus" class="status-badge" hidden></span>
         <span id="orientationLabel" class="orientation-label">White side at bottom · files a → h</span>
       </div>
       <div id="pgnDetails" class="pgn-details"></div>
@@ -1879,12 +1885,19 @@ function renderStatus() {
   const displayedTurn = chess.turn();
   const sideToMove = displayedTurn==="w" ? "White" : "Black";
   const statusText = getGameStatus();
-  const turnText = statusText === "Checkmate"
-    ? "CHECKMATE \u00b7 " + (displayedTurn==="w" ? "BLACK" : "WHITE") + " WINS"
-    : sideToMove.toUpperCase() + " TO MOVE" + (statusText ? " \u00b7 " + statusText.toUpperCase() : "");
+  const turnText = sideToMove.toUpperCase() + " TO MOVE";
   $("turnLabel").textContent = turnText;
   $("turnLabel").className = "header-turn-label " + (displayedTurn==="w" ? "white-to-move" : "black-to-move");
-  $("gameStatus").textContent = statusText;
+  for (const id of ["gameStatus","bannerStatus"]) {
+    const badge = $(id);
+    badge.textContent = statusText.toUpperCase();
+    badge.hidden = !statusText;
+    badge.className = "status-badge" +
+      (statusText === "Stalemate" ? " stalemate" :
+       statusText === "Draw" || statusText === "Draw agreed" ? " draw" : "");
+    badge.title = statusText === "Checkmate"
+      ? (displayedTurn==="w" ? "Black" : "White") + " wins" : statusText;
+  }
   $("orientationTurn").textContent = turnText;
   $("orientationTurn").className = "orientation-turn " + (displayedTurn==="w" ? "white-to-move" : "black-to-move");
 
@@ -2250,7 +2263,7 @@ function renderNodeCard(n, goalEntry = null, playable = false) {
   const posStatus = getPositionInfo(n.fen)?.status || "";
   if (posStatus) {
     const badge = document.createElement("span");
-    badge.className = "check-badge";
+    badge.className = "status-badge" + (posStatus === "STALEMATE" ? " stalemate" : posStatus === "DRAW" ? " draw" : "");
     badge.textContent = posStatus;
     top.appendChild(badge);
   }
@@ -2262,13 +2275,10 @@ function renderNodeCard(n, goalEntry = null, playable = false) {
     // matching the main-board pill. Cards face the side to move.
     const black = n.fen.split(" ")[1] === "b";
     foot.classList.add("hero-pill", black ? "black" : "white");
-    foot.textContent = (posStatus === "CHECKMATE"
-        ? "CHECKMATE \u00b7 " + (black ? "WHITE" : "BLACK") + " WINS"
-        : (n.result ? "GAME ENDED" : black ? "BLACK TO MOVE" : "WHITE TO MOVE") +
-          (posStatus ? " \u00b7 " + posStatus : "")) +
+    foot.textContent = (n.result ? "GAME ENDED" : black ? "BLACK TO MOVE" : "WHITE TO MOVE") +
       " \u00b7 " + (black ? "BLACK AT BOTTOM" : "WHITE AT BOTTOM");
   } else {
-    foot.textContent = posStatus ? posStatus.charAt(0) + posStatus.slice(1).toLowerCase() + " \u00b7 " + turn : active ? "Current position" : n.result ? "Game ended" : turn;
+    foot.textContent = active ? "Current position" : n.result ? "Game ended" : turn;
   }
   const boardEl = playable ? renderNodeBoard(n,true) : renderMiniBoard(n,true);
   // Last-move arrow on every card; queued premove arrows (numbered) on
@@ -2607,6 +2617,13 @@ function renderCardView(revealCurrent = false) {
         mini.setAttribute("aria-label","Switch timeline to branch " + cardMoveLabel(sibling));
         const label = document.createElement("span");
         label.textContent = "also " + cardMoveLabel(sibling);
+        const sibStatus = getPositionInfo(sibling.fen)?.status || "";
+        if (sibStatus) {
+          const badge = document.createElement("span");
+          badge.className = "status-badge" + (sibStatus === "STALEMATE" ? " stalemate" : sibStatus === "DRAW" ? " draw" : "");
+          badge.textContent = sibStatus;
+          label.appendChild(badge);
+        }
         mini.append(label,renderMiniBoard(sibling));
         mini.addEventListener("click",() => gotoNode(sibling.id,{keepReplay:true}));
         minis.appendChild(mini);
@@ -2985,6 +3002,12 @@ function renderTree() {
     meta.textContent=moveLabel(n)+" · "+n.children.length+
       (n.children.length===1 ? " child" : " children");
 
+    if (positionStatus) {
+      const badge=document.createElement("span");
+      badge.className="status-badge" + (positionStatus==="STALEMATE" ? " stalemate" : positionStatus==="DRAW" ? " draw" : "");
+      badge.textContent=positionStatus;
+      move.appendChild(badge);
+    }
     el.append(move,renderNodeBoard(n),turn,meta);
     if (n.flagged) { const flag=document.createElement("span"); flag.className="node-flag"; flag.textContent="⚑ FLAGGED"; el.appendChild(flag); }
     if (n.id===targetId) { const tgt=document.createElement("span"); tgt.className="node-flag"; tgt.style.color="#f0a35e"; tgt.textContent="TARGET"; el.appendChild(tgt); }
