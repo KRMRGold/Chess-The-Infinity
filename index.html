@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chess the Infinity v1.56.0</title>
+<title>Chess the Infinity v1.56.1</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20rx%3D%2222%22%20fill%3D%22%23262a3a%22%2F%3E%3Cpath%20d%3D%22M18%2052c0-12%2014-16%2021-6l22%2013c7%2010%2021%206%2021-7s-14-16-21-6L39%2059c-7%2010-21%206-21-7z%22%20fill%3D%22none%22%20stroke%3D%22%23a594ff%22%20stroke-width%3D%227%22%2F%3E%3Cg%20fill%3D%22%2310121a%22%20stroke%3D%22%23a594ff%22%20stroke-width%3D%222%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2221%22%20r%3D%229.5%22%2F%3E%3Cpath%20d%3D%22M40%2033.5Q50%2030%2060%2033.5L61.5%2039Q50%2035.5%2038.5%2039Z%22%2F%3E%3Cpath%20d%3D%22M42%2039Q43.5%2052%2038%2062L62%2062Q56.5%2052%2058%2039Q50%2036.5%2042%2039Z%22%2F%3E%3Cpath%20d%3D%22M35%2062L65%2062L67%2069Q50%2072.5%2033%2069Z%22%2F%3E%3Cpath%20d%3D%22M31%2071.5Q50%2075%2069%2071.5L70.5%2079Q50%2083%2029.5%2079Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <script src="vendor/chess.js"></script>
 <script src="tree-utils.js"></script>
@@ -615,11 +615,11 @@ dialog.app-dialog::backdrop, dialog.appearance-dialog::backdrop { background:#05
 dialog.app-dialog[open], dialog.appearance-dialog[open] { animation:dialogPanelIn .08s ease-out both; }
 @keyframes dialogPanelIn { from { opacity:0; transform:translateY(5px) scale(.975); } to { opacity:1; transform:translateY(0) scale(1); } }
 @keyframes dialogBackdropIn { from { opacity:0; } to { opacity:1; } }
-.app-dialog-inner { display:flex; flex-direction:column; max-height:calc(100dvh - 30px); }
+.app-dialog-inner { display:flex; flex-direction:column; max-height:calc(100dvh - 30px); min-height:0; }
 .app-dialog-head { padding:16px 18px 10px; border-bottom:1px solid var(--line); }
 .app-dialog-title { margin:0; font-size:17px; font-weight:800; }
 .app-dialog-message { padding:14px 18px 8px; color:var(--text); white-space:pre-wrap; overflow-wrap:anywhere; }
-.app-dialog-body { padding:8px 18px 14px; display:grid; gap:12px; }
+.app-dialog-body { padding:8px 18px 14px; display:grid; gap:12px; overflow-y:auto; min-height:0; flex:1 1 auto; overscroll-behavior:contain; }
 .app-dialog-input { width:100%; min-width:0; padding:10px 11px; border:1px solid var(--line); border-radius:8px; background:var(--panel2); color:var(--text); }
 .app-dialog-foot { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; padding:12px 18px 16px; border-top:1px solid var(--line); }
 .app-dialog-foot button { min-width:88px; }
@@ -627,9 +627,11 @@ dialog.app-dialog[open], dialog.appearance-dialog[open] { animation:dialogPanelI
 .app-dialog-modes { display:flex; gap:5px; flex-wrap:wrap; margin-bottom:8px; }
 .app-dialog-modes button { flex:1; white-space:nowrap; }
 .app-dialog-textarea { width:100%; min-width:0; min-height:150px; resize:vertical; padding:10px 11px; border:1px solid var(--line); border-radius:8px; background:var(--panel2); color:var(--text); font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
-.app-openings-list { display:flex; flex-direction:column; gap:8px; }
+.app-openings-list { display:flex; flex-direction:column; gap:8px; overflow-y:auto; max-height:min(62dvh,640px); min-height:0; overscroll-behavior:contain; padding-right:4px; }
+.app-openings-heading { margin:6px 2px 0; font-size:12px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+.app-opening strong { font-size:15px; line-height:1.25; }
 .app-opening { display:flex; flex-direction:column; align-items:flex-start; gap:2px; text-align:left; padding:10px 12px; border-radius:10px; }
-.app-opening span { color:var(--muted); font-size:12px; font-weight:400; }
+.app-opening span { color:var(--muted); font-size:13px; font-weight:400; line-height:1.35; }
 .app-promotion-pieces { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
 .app-promotion-piece { min-width:0; min-height:92px; display:flex; align-items:center; justify-content:center; font-family:"Segoe UI Symbol","Noto Sans Symbols 2","DejaVu Sans",sans-serif; font-size:clamp(42px,9vw,64px); line-height:1; border-radius:10px; }
 .app-promotion-piece .piece { font-size:inherit; cursor:pointer; }
@@ -977,6 +979,11 @@ function showAppDialog({title="Message",message="",kind="alert",defaultValue="",
   } else if(kind==="openings"){
     const list=document.createElement("div");list.className="app-openings-list";
     choices.forEach((choice,index)=>{
+      if(index===0 || index===5){
+        const heading=document.createElement("div");heading.className="app-openings-heading";
+        heading.textContent=index===0?"Openings":"Famous games";
+        list.appendChild(heading);
+      }
       const button=document.createElement("button");button.type="button";button.className="app-opening";
       const name=document.createElement("strong");name.textContent=choice.name;
       const desc=document.createElement("span");desc.textContent=choice.desc;
