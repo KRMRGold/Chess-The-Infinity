@@ -45,10 +45,12 @@ Open `index.html` in a browser with the rest of the project folder in place. The
 - [offline.js](./offline.js) — browser cache for the hosted app.
 - [vendor](./vendor) — chess.js 0.10.3, PGN Parser 1.4.19, and Lozza 11.0 with their license notices.
 - [ChessTheInfinity-Maintenance.md](./ChessTheInfinity-Maintenance.md) — current implementation notes, verified behavior, feature queue, and acceptance checks (document version 1.8.1).
-- [ChessTheInfinity-Milestone.md](./ChessTheInfinity-Milestone.md) — reconstruction-oriented project specification.
+- [ChessTheInfinity-Milestone.md](./ChessTheInfinity-Milestone.md): a reconstruction-oriented specification of the whole app (see below).
 - [Development-State-Machine-Workflow-v1.2.0.md](./Development-State-Machine-Workflow-v1.2.0.md) — reusable development workflow adopted by this repository.
 - [testgameV03.json](./testgameV03.json) — example game file for checking JSON import.
 - [tests](./tests) — Node regression tests for tree identity, import normalization, FEN parsing, repository/version consistency, and inline-script syntax. Run `npm test` (no dependencies to install).
+
+**The milestone idea:** the milestone file is an experiment that actually worked. It describes the app in enough detail that an AI assistant could recreate something very close to it from that document alone, as a prompt, with no access to the code. I have not used the technique since, but it became a module in [MetaModules](https://github.com/KRMRGold/MetaModules/blob/main/modules/milestone-specification-and-reconstruction.md), and it is still a cool idea: a project you can rebuild from a description instead of a codebase.
 
 The bundled copies come from the [chess.js 0.10.3 npm package](https://www.npmjs.com/package/chess.js/v/0.10.3), [PGN Parser 1.4.19 npm package](https://www.npmjs.com/package/@mliebelt/pgn-parser/v/1.4.19), and [Lozza 11.0 release](https://github.com/op12no2/lozza/releases/tag/v11.0). The Lozza release script is wrapped so a local page can launch it as a Web Worker.
 
