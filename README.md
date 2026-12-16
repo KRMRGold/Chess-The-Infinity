@@ -1,5 +1,7 @@
 # Chess the Infinity
 
+https://www.kieramoon.com/projects/chessinfinity/  
+
 https://github.com/user-attachments/assets/9064ba5a-b56a-4f71-8b3b-43ef0269e72e
 
 **Status:** Browser application; current candidate and verification notes are linked below.
