@@ -2,7 +2,7 @@
 
 Branching chess where every node in the move tree is a playable board. Explore alternate moves from any position without losing the lines you've already played.
 
-**[Play on GitHub Pages](https://krmrgold.github.io/Chess-The-Infinity/)** · [My website](https://www.kieramoon.com/projects/chessinfinity/)
+**[Play on My Website](https://www.kieramoon.com/projects/chessinfinity/)** · [GitHub Pages](https://krmrgold.github.io/Chess-The-Infinity/)
 
 https://github.com/user-attachments/assets/9064ba5a-b56a-4f71-8b3b-43ef0269e72e
 
