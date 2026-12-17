@@ -1,6 +1,6 @@
 # Third-party notices
 
-Chess: The Infinity's own code is licensed under [MIT](LICENSE). The three vendored libraries retain their separate upstream terms. Keep the following files alongside the redistributed scripts.
+Chess: The Infinity's own code is licensed under [GNU GPL v3 or later](LICENSE) (`GPL-3.0-or-later`). The three vendored libraries retain their separate upstream terms. Keep the following files alongside the redistributed scripts.
 
 | Library | Exact upstream version | License notice |
 | --- | --- | --- |
@@ -11,6 +11,12 @@ Chess: The Infinity's own code is licensed under [MIT](LICENSE). The three vendo
 Lozza's release JavaScript is wrapped locally for use as a Web Worker; the existing upstream permission statement is preserved. It permits broad use in informal wording and requests project feedback as a courtesy. Confirm explicit redistribution/commercial-use terms if a commercial launch or material modification is planned. Check whether PGN Parser's release archive includes additional notices or bundled dependencies; the retained Apache-2.0 text alone is not proof all release obligations are met.
 
 Prior-art links are research references, not licenses for copied code or assets. Preserve the project license and the individual third-party notices whenever distributing the app, including its website copy.
+
+## Distribution review under GPL-3.0-or-later
+
+The current project license does not relicense vendored libraries. Earlier MIT-licensed revisions retain their original grants. The exact Lozza 11.0 permission statement is informal; explicit permission for redistribution of the GPL-covered combination and compatibility with GPLv3 remain unresolved, not established by the upstream wording or a scanner. Confirm those terms with the rights holder or replace the engine with a verified compatible alternative before distributing a combined GPL-covered build. Confirm bundled PGN Parser dependency obligations as well.
+
+Before distributing a new browser build (including the website copy), review the exact artifact, retain GPL and upstream notices, satisfy GPLv3 section 6 for any non-source forms, and ensure the corresponding source is available as required. This includes separately deployed copies; changing this repository does not update them automatically. Preserve the required notices and verify that no additional restrictions conflict with the GPL.
 
 ## Verification
 
