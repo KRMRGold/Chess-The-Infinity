@@ -62,3 +62,7 @@ Application code follows a separate versioning process: preserve the last accept
 
 
 # Chess the Infinity
+
+## License and attribution
+
+See [LICENSE](LICENSE) for the project's own license. See [Third-party notices](THIRD_PARTY_NOTICES.md) for external components, their terms, and remaining verification limits.

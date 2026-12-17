@@ -1,0 +1,13 @@
+# Third-party notices
+
+Chess: The Infinity's own code is licensed under [MIT](LICENSE). The three vendored libraries retain their separate upstream terms. Keep the following files alongside the redistributed scripts.
+
+| Library | Exact upstream version | License notice |
+| --- | --- | --- |
+| chess.js | [0.10.3](https://www.npmjs.com/package/chess.js/v/0.10.3) | [BSD-2-Clause notice](vendor/chess.LICENSE.txt) |
+| PGN Parser | [1.4.19](https://www.npmjs.com/package/@mliebelt/pgn-parser/v/1.4.19) | [Apache-2.0 notice](vendor/pgn-parser.LICENSE.txt) |
+| Lozza | [11.0](https://github.com/op12no2/lozza/releases/tag/v11.0) | [Upstream permission statement](vendor/lozza.LICENSE.txt), verified against [the exact v11.0 LICENCE](https://github.com/op12no2/lozza/blob/v11.0/LICENCE). Do not relabel this informal permission as MIT. |
+
+Lozza's release JavaScript is wrapped locally for use as a Web Worker; the existing upstream permission statement is preserved. It permits broad use in informal wording and requests project feedback as a courtesy. Confirm explicit redistribution/commercial-use terms if a commercial launch or material modification is planned. Check whether PGN Parser's release archive includes additional notices or bundled dependencies; the retained Apache-2.0 text alone is not proof all release obligations are met.
+
+Prior-art links are research references, not licenses for copied code or assets. Preserve the project license and the individual third-party notices whenever distributing the app, including its website copy.
