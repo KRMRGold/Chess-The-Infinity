@@ -22,7 +22,7 @@ Download the repository and open `index.html` in a browser. No installation or b
 
 ## Development
 
-Browser JavaScript, HTML, CSS, and bundled chess libraries. The current repository source is [index.html](./index.html) (v1.56.2 candidate), with shared helpers in [tree-utils.js](./tree-utils.js).
+Browser JavaScript, HTML, CSS, and bundled chess libraries. The current repository source is [index.html](./index.html) (v1.56.3 candidate), with shared helpers in [tree-utils.js](./tree-utils.js).
 
 This is where I learned to build with AI and developed [MetaModules](https://github.com/KRMRGold/MetaModules). Most code was AI-generated; I directed the design, requirements, testing, and iteration.
 
