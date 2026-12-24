@@ -69,6 +69,11 @@ test("runtime files, offline cache, and candidate version stay in sync", () => {
   assert.match(index, /function currentPathIsMainLine\(\)/);
   assert.doesNotMatch(index, /undoToast/);
   assert.doesNotMatch(index, /This cannot be undone/);
+  // The black pawn is the only chess glyph with an emoji presentation;
+  // pin every rendered copy to text presentation so iOS matches White.
+  assert.match(index, /b:\{[^}]*p:"♟\\uFE0E"/);
+  assert.match(index, /preview-black">♟&#xFE0E;<\/span>/);
+  assert.match(index, /"♟\\uFE0E Start"/);
 });
 
 test("inline application script and local JavaScript files parse", () => {
