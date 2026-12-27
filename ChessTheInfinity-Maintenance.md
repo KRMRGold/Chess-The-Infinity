@@ -326,3 +326,22 @@ Additional feature-specific acceptance tests:
 - **Save model:** `ChessTheInfinity` JSON format v1; optional `flagged`/`targetId` fields; legacy `pinnedId` ignored. JSON import/export kept alongside PGN.
 - **Current feature queue:** viewport virtualization (when wanted). White/Black filtering and multiplayer dropped by the user 2026-12-15.
 - **Application source:** `index.html`, `tree-utils.js`, `pgn-import.js`, `offline.js`, `favicon.svg`, and bundled `vendor/` scripts. Regression tests in `tests/`.
+
+
+## 11. Deferred UI ideas (2026-12-27)
+
+These are requested follow-up ideas, not claims about current implementation and not yet approved implementation details.
+
+### Evaluation bar
+- Add a compact White/Black evaluation bar immediately to the left of the main chessboard, visually similar in purpose to the evaluation bar in Chess.com.
+- Determine how it should represent the current position's evaluation and how it should behave when the board orientation changes before implementation.
+- Keep it visually secondary to the board and avoid reducing the usable board area unnecessarily.
+
+### Turn-based board orientation
+- Alternate the main board's orientation according to whose turn it is: White's perspective for White's turn and Black's perspective for Black's turn.
+- Keep the orientation synchronized with the actual current position/side to move, including navigation between nodes and branches.
+- Use a simple directional arrow to indicate which side is currently at the top. The arrow must remain correct when the board flips.
+- Do not add redundant explanatory text such as a persistent "White to move" label at the bottom; the directional indicator should communicate orientation.
+- Treat board orientation as a presentation choice only: it must not alter chess position, move legality, node relationships, or saved game data.
+
+Status: requested / deferred; implementation and runtime behavior unverified.
