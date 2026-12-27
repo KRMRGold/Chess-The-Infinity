@@ -316,13 +316,41 @@ Additional feature-specific acceptance tests:
 - Master 2.0 froze v1.43.1 (2026-12-15). **Master 3.0** in `ChessTheInfinity-Milestone.md` supersedes it, freezing **v1.53.1**: Tree-only app with premove queue, Openings, Replay/branch navigation, status badges, export modes, and favicon/header mark. Card/Goal appear there only as removed/historical.
 - Optional next step carried over: test the master document in a fresh LLM session and compare the recreation.
 
+## Local and live-site commands
+
+Run these from the repository root in Git Bash.
+
+```bash
+# Check local branch and working-tree changes
+git status --short --branch
+
+# Run the regression suite before publishing
+npm test
+
+# Check recent CI test runs and GitHub Pages deployments
+gh run list --repo KRMRGold/Chess-The-Infinity --limit 6
+
+# Follow a specific run from the list until it finishes
+gh run watch <run-id> --repo KRMRGold/Chess-The-Infinity
+
+# Check whether the published GitHub Pages site responds
+curl -fsSI https://krmrgold.github.io/Chess-The-Infinity/
+
+# Publish already-committed changes on main; this triggers GitHub Pages deployment
+git push origin main
+```
+
+There is no separate build or deploy command for this project. GitHub Pages automatically builds and publishes from the repository when changes are pushed to `main`. Use `gh run list` to inspect both the test workflow and the Pages deployment; use `gh run watch` with the Pages run ID to wait for publication. The HTTP check confirms that the site responds, not that every app interaction works.
+
+These commands update the GitHub Pages copy only. The `kieramoon.com` copy is intentionally older and must not be synchronized unless explicitly requested.
+
 ## Current Status
 
 - **Latest change:** v1.53.1: service-worker malformed-URL fix (appUrl) + favicon in offline list, regression test. Previously v1.53.0: viewport virtualization + inlined favicon data URI. Previously v1.52.5: header brand uses favicon mark. Previously v1.52.4 candidate: pawn+infinity favicon (favicon.svg). Previously v1.52.3 candidate: repeating a premove right-drag deletes that arrow/queue entry. Previously v1.52.2 candidate: centered node move label, MAIN LINE badge top-right.
-- **Application:** v1.53.1 live on GitHub Pages (krmrgold.github.io/Chess-The-Infinity). Tree is the only view; Card View and Goal View removed 2026-12-15.
-- **Tests:** `npm test` 21/21; CI runs the suite on push/PR (`.github/workflows/test.yml`, added by the user — the Muse GitHub App lacks Workflows permission).
+- **Application:** v1.56.4 in `index.html`; the latest GitHub Pages deployment for commit `18bb6bf787a99f81abc9678a773b10b643457735` completed successfully. Tree is the only view; Card View and Goal View removed 2026-12-15.
+- **Tests:** `npm test` 21/21; the latest push-triggered CI run completed successfully for commit `18bb6bf787a99f81abc9678a773b10b643457735` (`.github/workflows/test.yml`).
 - **Performance:** full re-render ~0.23s / 0.51s / 1.0s at 100 / 300 / 600 nodes; pan/zoom/Fit transform-only. Viewport virtualization shipped v1.53.0 for trees over 150 nodes.
-- **Deployment:** GitHub Pages serves the current build. The kieramoon.com copy is intentionally older (v1.34.5) and unsynced; do not sync it unasked. README embeds a demo MP4 of the actual app.
+- **Deployment:** GitHub Pages serves the current build from `main`. The `kieramoon.com` copy is intentionally older (v1.34.5) and unsynced; do not sync it unasked. README embeds a demo MP4 of the actual app.
 - **Save model:** `ChessTheInfinity` JSON format v1; optional `flagged`/`targetId` fields; legacy `pinnedId` ignored. JSON import/export kept alongside PGN.
 - **Current feature queue:** viewport virtualization (when wanted). White/Black filtering and multiplayer dropped by the user 2026-12-15.
 - **Application source:** `index.html`, `tree-utils.js`, `pgn-import.js`, `offline.js`, `favicon.svg`, and bundled `vendor/` scripts. Regression tests in `tests/`.
