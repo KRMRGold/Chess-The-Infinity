@@ -1,5 +1,7 @@
 # Chess the Infinity
 
+[![Tests](https://github.com/KRMRGold/Chess-The-Infinity/actions/workflows/test.yml/badge.svg)](https://github.com/KRMRGold/Chess-The-Infinity/actions/workflows/test.yml)
+
 Branching chess where every node in the move tree is a playable board. Explore alternate moves from any position without losing the lines you've already played.
 
 **[Play on My Website](https://www.kieramoon.com/projects/chessinfinity/)** · [GitHub Pages](https://krmrgold.github.io/Chess-The-Infinity/)
@@ -22,7 +24,7 @@ Download the repository and open `index.html` in a browser. No installation or b
 
 ## Development
 
-Browser JavaScript, HTML, CSS, and bundled chess libraries. The current repository source is [index.html](./index.html) (v1.56.4 candidate), with shared helpers in [tree-utils.js](./tree-utils.js).
+Browser JavaScript, HTML, CSS, and bundled chess libraries. The current repository source is [index.html](./index.html) (v1.56.4), with shared helpers in [tree-utils.js](./tree-utils.js).
 
 This is where I learned to build with AI and developed [MetaModules](https://github.com/KRMRGold/MetaModules). Most code was AI-generated; I directed the design, requirements, testing, and iteration.
 
