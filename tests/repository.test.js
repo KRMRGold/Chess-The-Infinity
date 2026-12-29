@@ -10,7 +10,7 @@ const { normalizePlyRelationships, safeNextId } = require("../tree-utils.js");
 const root = path.join(__dirname, "..");
 const read = (name) => fs.readFileSync(path.join(root, name), "utf8");
 
-test("runtime files, offline cache, and candidate version stay in sync", () => {
+test("runtime files, offline cache, and version stay in sync", () => {
   const index = read("index.html");
   const offline = read("offline.js");
   const readme = read("README.md");
@@ -36,7 +36,7 @@ test("runtime files, offline cache, and candidate version stay in sync", () => {
   assert.match(index, /function moveLabel\(node\)/, "plain Move N (White/Black) labels");
   assert.equal((index.match(/const nodeFlipped = info\.turn === "b"/g) || []).length, 2,
     "tree node boards face the side to move");
-  assert.match(readme, new RegExp(`v${titleVersion.replaceAll(".", "\\.")} candidate`));
+  assert.match(readme, new RegExp(`v${titleVersion.replaceAll(".", "\\.")}`));
   assert.match(readme, /\[tree-utils\.js\]\(\.\/tree-utils\.js\)/);
   // Board label and tree footer both number the root as Position 1.
   assert.match(index, /" · Position " \+ \(currentNode\(\)\.ply\+1\)/);
